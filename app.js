@@ -45,7 +45,7 @@ function save(k, d) {
   } catch {}
 }
 let mode = "",
-  progress = get("story", { picks: [], reveal: false }),
+  progress = get("story-v2", { picks: [], reveal: false }),
   stamps = get("stamps", []),
   timer;
 function toast(t) {
@@ -98,7 +98,7 @@ function home() {
  <div class="sub">HDU LIFE SIMULATOR</div></div>
  <div class="modes">
  ${[
-   ["story", "book", "课堂剧情", "全班共选 · 体验大学四年"],
+   ["story", "book", "课堂剧情", "全班投票 · 一起过四年"],
    ["map", "map", "校园漫游", "自由探索 · 收集校园印章"],
  ]
    .map(
@@ -129,20 +129,21 @@ function startStory() {
 }
 function story() {
   screen("story", "课堂剧情");
-  save("story", progress);
+  save("story-v2", progress);
   const { picks, reveal } = progress,
     n = picks.length - Number(reveal);
   if (n === 8) return graduate();
   const [title, img, body, choices, q] = scenes[n],
     last = choices[picks[n]];
-  let memory = n ? scenes[n - 1][3][picks[n - 1]][4] : "";
+  const from = scenes[n][5] ?? n - 1;
+  const memory = body.includes("@") ? scenes[from][3][picks[from]][4] : "";
   app.innerHTML = `<div class="scenery scene${img}"></div><section class="episode">
  <div class="chapter"><b>${semester(n)}</b><div class="steps">${scenes.map((_, i) => `<i class="${i <= n ? "past" : ""}"></i>`).join("")}</div>0${n + 1} / 08</div>
  <h1>${title}</h1><p>${body.replace("@", memory)}</p>
  ${
    reveal
-     ? `<div class="outcome"><b>${icon("tick")} ${last[0]}</b><p>${last[1]}</p><div class="bonus">${traits[last[2]]} +2　 ${traits[last[3]]} +1</div></div>
- <div class="ask">聊一聊　${q}</div>`
+     ? `<div class="outcome"><b>${icon("tick")} ${last[0]}</b><p>${last[1]}</p></div>
+ <details class="ask"><summary>问问大家</summary><p>${q}</p></details>`
      : `<div class="options">${choices.map(([label], i) => btn("pick" + i, `<i>${"ABC"[i]}</i>${label}${icon("next")}`, "", "option")).join("")}</div>`
  }
  <div class="row endrow">${picks.length ? btn("undo", reveal ? "重选" : "上一步", "back", "plain") : "<span></span>"}
@@ -163,7 +164,7 @@ function graduate() {
   const score = scores(),
     top = score.indexOf(Math.max(...score)),
     [title, text] = endings[top];
-  app.innerHTML = `<div class="scenery scene3"></div><section class="episode grad"><div class="tag">HDU　/　毕业纪念卡</div><h1>校园${title}</h1><p>${text}</p>
+  app.innerHTML = `<div class="scenery scene3"></div><section class="episode grad"><div class="tag">HDU　/　毕业纪念卡</div><h1>${title}</h1><p>${text}</p>
  <div class="bars">${traits.map((t, i) => `<span>${t}</span><div><i style="width:${score[i] * 6.25}%"></i></div><b>${score[i]}</b>`).join("")}</div>
  <div class="row">${btn("history", "四年回顾", "book")}${btn("card", "保存纪念卡", "down", "primary")}</div>
  <div class="row endrow">${btn("reset", "再玩一次", "replay", "plain")}${btn("share", "课后扫码", "cap", "plain")}${btn("map", "去校园漫游", "map", "plain")}</div></section>`;
@@ -211,13 +212,7 @@ function card() {
   g.lineTo(771, 284);
   g.fill();
   write("H D U   /   杭 电 人 生", 62, 100, 36, "white");
-  write(
-    campus ? "校园漫游家" : "校园" + endings[score.indexOf(Math.max(...score))][0],
-    62,
-    300,
-    100,
-    "white",
-  );
+  write(campus ? "校园漫游家" : endings[score.indexOf(Math.max(...score))][0], 62, 300, 82, "white");
   write(
     campus
       ? "下沙校园 · 8 枚印章"
@@ -367,7 +362,7 @@ function answer(i) {
   const s = spots[active];
   if (i !== s[8]) {
     $("[data-do=answer" + i + "]").disabled = true;
-    $("#feedback").textContent = "再想一想，换个答案试试。";
+    $("#feedback").textContent = "差一点，再选一次。";
     return;
   }
   if (!stamps.includes(active)) stamps.push(active);
@@ -396,7 +391,7 @@ window.addEventListener("resize", () => {
 function help() {
   modal(
     "玩法说明",
-    "<h3>课堂剧情</h3><p>邀请同学举手表决，由主持人点击选项或按 A / B / C。按回车继续，按退格键撤回。八个学期后，保存全班的毕业纪念卡。</p><h3>校园漫游</h3><p>点击地点名让小黄鸭带路，或点地图自由走动。手机上可左右滑动地图。电脑上用方向键或 WASD 移动，靠近地点按回车。答对问题收集印章。</p><p>进度保存在当前浏览器中。按 Esc 可关闭弹窗。</p>" +
+    "<h3>课堂剧情</h3><p>邀请同学举手表决，由主持人点击选项或按 A / B / C。按回车继续，按退格键撤回。点击「问问大家」可以展开讨论题。八个学期后，保存全班的毕业纪念卡。</p><h3>校园漫游</h3><p>点击地点名让小黄鸭带路，或点地图自由走动。手机上可左右滑动地图。电脑上用方向键或 WASD 移动，靠近地点按回车。答对问题收集印章。</p><p>进度保存在当前浏览器中。按 Esc 可关闭弹窗。</p>" +
       btn("close", "知道了", "tick", "primary"),
   );
 }
@@ -496,7 +491,7 @@ document.addEventListener("keydown", (e) => {
       quiz(near);
     }
   } else if (mode === "story") {
-    if (k === "enter" && progress.reveal) {
+    if (k === "enter" && progress.reveal && e.target.tagName !== "SUMMARY") {
       e.preventDefault();
       if (!e.repeat) actions.next();
     }
