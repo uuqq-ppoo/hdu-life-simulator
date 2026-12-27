@@ -1,337 +1,880 @@
-// 选项依次为屏幕文字、后续、主属性、次属性。部分选项会留下一段回忆。
-// 第六列可指定从哪个学期（从 0 开始）取回忆，默认是上一学期。
-const traits = ["钻研", "动手", "人缘", "好奇心"];
-const scenes = [
-  [
-    "三个“随便”",
-    0,
-    "来杭电报到的第一天，你和三个室友约好一起吃晚饭。你问了句“吃什么”，三个人都说“随便”。",
-    [
-      [
-        "“先去食堂看看，哪家排队长就吃哪家。”",
-        "你们跟着队伍买了四碗拌面。刚坐下，对面室友把香菜挑了出来。你把碗往前一推：“给我吧，我爱吃。”",
-        3,
-        2,
-        "还去食堂吃那碗拌面吧",
-      ],
-      [
-        "“我收藏了家店，走十分钟，去不去？”",
-        "走了二十分钟才找到店。后来每次有人说“很近”，室友都要先问一句：“谁的十分钟？”",
-        2,
-        3,
-        "去那家只要走‘十分钟’的店吧",
-      ],
-      [
-        "“那我报菜名，你们说不吃什么。”",
-        "你刚说了个“面”字，三个人同时抬头：“除了面。”两分钟后，你们坐进了饺子馆。",
-        2,
-        1,
-        "吃饺子吧，省得你再报一遍菜名",
-      ],
-    ],
-    "你们跟朋友出去吃饭，谁最常说“随便”？",
-  ],
-  [
-    "周一早八，还是周五晚上？",
-    1,
-    "这学期还差一门选修课。你最想上的摄影课有两个班，一个周一早上八点，一个周五晚上。室友发来第三个选项。",
-    [
-      [
-        "选早八。周五下午还得赶车回家。",
-        "周一七点半，你抱着相机冲出寝室。老师在群里发了条消息：“今天拍晨光，大家直接到湖边。”",
-        3,
-        1,
-      ],
-      [
-        "选周五。早八的课我已经够多了。",
-        "头一回下课，食堂已经收摊了。后来每周五总有两三个同学等你一起去吃夜宵。",
-        0,
-        2,
-      ],
-      [
-        "跟室友去上陶艺，两个人都没玩过。",
-        "你想做个马克杯，烧出来刚好能装一小杯茶。室友做的那个更扁，已经用来放钥匙了。",
-        1,
-        3,
-      ],
-    ],
-    "要是高中的课表也能自己排，你想把哪门课放在第一节？",
-  ],
-  [
-    "它刚才明明能跑",
-    2,
-    "电子设计课要演示循迹小车。昨晚在实验室跑了十圈都没事，今天一进教室，车就沿着地砖缝开走了。还有十分钟轮到你们。",
-    [
-      [
-        "把速度调低一半，再试一圈。",
-        "这次没跑偏。老师弯腰看了半天，问：“这么慢，是怕我拍糊吗？”",
-        0,
-        1,
-        "把车速调慢了一半",
-      ],
-      [
-        "拿张白纸盖住那条缝，看看车往哪走。",
-        "纸一盖，小车就转回来了。原来它把砖缝也当成了黑线。你们借来一大张白纸，重新贴了条赛道。",
-        1,
-        0,
-        "用白纸盖住了地砖缝",
-      ],
-      [
-        "先拍下来。待会儿把两段视频放一起看。",
-        "视频一慢放，大家都看见小车是在哪儿拐错的。老师让你们把这段也放进报告，省得下届再猜一遍。",
-        0,
-        2,
-        "把它跑偏的过程拍了下来",
-      ],
-    ],
-    "如果这车是你们组的，谁愿意上去给老师解释一下？",
-  ],
-  [
-    "能帮我送作业吗？",
-    0,
-    "暑假去小学支教，你讲起上次小车跑偏的事：“那天我们最后@。”后排一个小朋友问：“那它能帮我把作业送到讲台上吗？”",
-    [
-      [
-        "“借我一本作业，咱们先试试。”",
-        "一本能送，两本也行。加到第五本时，车轮还在转，车没动。第一排已经有人开始给它卸货了。",
-        1,
-        3,
-      ],
-      [
-        "“能不能送到，得看你这条路怎么画。”",
-        "小朋友拿黑胶带贴了条路，特意绕开老师的讲台，直通好朋友的座位。你问为什么，他说：“先送过去检查一下。”",
-        3,
-        1,
-      ],
-      [
-        "“可以啊。送到了，怎么让它停下来？”",
-        "有人提议再画一条横线，有人想装个开关。后排那位想了想：“老师接住不就行了？”",
-        2,
-        0,
-      ],
-    ],
-    "要是给你一辆这样的车，你最想让它替你干什么？",
-  ],
-  [
-    "要不，咱们真做一个？",
-    1,
-    "大三有门课要交一个能用的小程序。选题会上，你们翻了翻寝室群，发现有三件事，大家从大一抱怨到了大三。先解决哪件？",
-    [
-      [
-        "找空教室。别再一推门，全班都看我。",
-        "你们把课程表按教室排了一遍。试用第一天，室友发来一张照片：教室确实没课，里面正在开班会。",
-        0,
-        1,
-        "哪个教室现在没课",
-      ],
-      [
-        "拼饭。四个人点四家外卖，太费配送费了。",
-        "第一版只能凑单。用了一周，室友问你：“能不能加个按钮，专门催那个还没选好的人？”",
-        2,
-        1,
-        "今晚谁跟我一起拼饭",
-      ],
-      [
-        "找自行车。我只记得停在一棵树旁边。",
-        "你做了个停车时拍照、取车时看图的小工具。试了两天，终于知道拍车没用，得把旁边的楼号也拍进去。",
-        1,
-        0,
-        "我的自行车停哪儿了",
-      ],
-    ],
-    "翻一翻你们班群，哪句话值得单独做个小程序？",
-  ],
-  [
-    "第一次实习面试",
-    2,
-    "面试官指着简历上的小程序“@”，问你：“现在还有多少人在用？”你昨天刚看过，四个，全在你们寝室。",
-    [
-      [
-        "“四个，算上我自己。”",
-        "对方笑了：“那另外三个，哪个最难伺候？”你立刻想到了每天都能挑出新毛病的上铺。",
-        2,
-        3,
-      ],
-      [
-        "“四个。其他人为什么不用了，我也问过。”",
-        "有人换了手机，找不到入口。还有人说：“我以为你们课都结了，这东西早就不能用了。”",
-        0,
-        2,
-      ],
-      [
-        "“四个。您要不要试试？正好凑五个。”",
-        "对方真把手机拿出来了。你翻了半天才找到二维码，突然有点明白为什么只有四个人用。",
-        1,
-        2,
-      ],
-    ],
-    "如果面试官接着问“哪一部分是你做的”，你会怎么说？",
-  ],
-  [
-    "回母校讲点什么",
-    1,
-    "大四寒假，你回母校介绍杭电。刚打开三十页的 PPT，班主任凑过来说：“留点时间给他们提问，你讲十分钟就行。”",
-    [
-      [
-        "就放我的课表，讲讲没课的时候我在干嘛。",
-        "有人指着课表问：“这半天没课，能去西湖吗？”你说：“来得及。不过记得穿双好走的鞋，上次我走了两万多步。”",
-        0,
-        3,
-      ],
-      [
-        "把小车带回去，现场让它跑一圈。",
-        "车刚放下，第一排就有人问：“地砖缝也像黑线，它会不会跟着跑？”你抬头看了看他：“你是不是看过我们组的实验报告？”",
-        1,
-        0,
-      ],
-      [
-        "先把 PPT 关了，请大家匿名写问题。",
-        "第一张纸条上写着：“你高三那年，有没有哪次考完觉得自己完了？”你把椅子拉过来坐下，决定从那次数学月考讲起。",
-        2,
-        3,
-      ],
-    ],
-    "换你来写纸条，你想问我什么？",
-  ],
-  [
-    "还是那四个人",
-    3,
-    "明早就有人要赶高铁了。你在寝室群里问：“最后一顿，吃什么？”这回有人秒回：“@。”等上菜的时候，你想做点什么？",
-    [
-      [
-        "照着开学那天的合照，再拍一张。",
-        "原来大一拍照，四个人之间还各空着一个拳头。今天挤得太近，拍了三次才把四张脸都拍全。",
-        3,
-        1,
-      ],
-      [
-        "把群聊往上翻，看看第一天都说了什么。",
-        "第一条是“你们好，我到了”。第二条是“门怎么打不开”。第三条是你发的：“你在隔壁楼。”",
-        3,
-        2,
-      ],
-      [
-        "趁人齐，把下次见面的日子定了。",
-        "四个人翻了半天日历，终于挑中一个周六。你把群名改成了那天的日期。",
-        2,
-        0,
-      ],
-    ],
-    "如果是你们班，毕业前想一起再做一次什么？",
-    0,
-  ],
+"use strict";
+// Positions are in our compact model, X east, Z south. [name, focus x/y/z, walk x/z, icon]
+const landmarks = [
+  ["南大门", 29, 28, 104, -8, 160, "gate"],
+  ["问鼎广场", 0, 18, 9, 1, 41, "tower"],
+  ["图书馆", 0, 29, -69, -6, -18, "book"],
+  ["月雅湖", 66, 5, 97, 35, 78, "lake"],
+  ["第一教学楼", 47, 17, 42, 20, 76, "school"],
+  ["信诚楼", -48, 17, -58, -21, -41, "school"],
+  ["体育馆", -109, 19, -78, -89, -34, "ball"],
+  ["东田径场", 114, 4, -25, 91, 1, "flag"],
+  ["学生活动中心", 105, 16, -78, 85, -49, "star"],
+  ["生活区", 0, 19, -158, 0, -108, "home"],
+  ["第七教学楼", 48, 17, -58, 21, -41, "school"],
+  ["行政楼", -109, 21, 54, -84, 81, "school"],
 ];
-const endings = [
-  [
-    "常坐的那个位置",
-    "临走前，你又去了趟图书馆。常坐的那个位置上已经有人了。你从旁边经过，顺手把那张总晃的桌子垫了一下。",
-  ],
-  [
-    "工具箱还没收",
-    "快递箱都封好了，学弟来问能不能借把螺丝刀。你拆开箱子，顺便蹲下来跟他一起把车修好了。",
-  ],
-  [
-    "再加一把椅子",
-    "你在食堂吃最后一顿早饭。路过的同学坐下来聊了两句，等你准备走，四人桌旁已经围了六个人。",
-  ],
-  ["绕远一点", "去地铁站有条近路，你走了四年。今天你拖着行李箱，特意从湖边绕了一圈。"],
-];
-// 地点、标牌位置、停靠位置、图标、题干、备选项、正确项下标、解析。
-const spots = [
-  [
-    "田径场",
-    15,
-    20,
-    28,
-    31,
-    "run",
-    "室友跑 1500 米，你负责拍冲线。标准 400 米跑道上，他第一次经过终点线时，你还要等几整圈？",
-    ["三圈", "两圈半", "三圈半"],
+const T = THREE,
+  V = T.Vector3,
+  PI = Math.PI,
+  tau = 2 * PI;
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x)),
+  smooth = (t) => t * t * (3 - 2 * t);
+let seed = 2018;
+function rand() {
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647;
+}
+const pick = (a) => a[Math.floor(rand() * a.length)];
+const world = new T.Scene(),
+  camera = new T.PerspectiveCamera(52, 1, 0.18, 950);
+const geo = {
+  b: new T.BoxGeometry(),
+  c: new T.CylinderGeometry(0.5, 0.5, 1, 12),
+  leaf: new T.DodecahedronGeometry(0.5, 0),
+  rock: new T.IcosahedronGeometry(0.5, 0),
+  cone: new T.ConeGeometry(0.5, 1, 10),
+  disk: new T.CylinderGeometry(0.5, 0.5, 1, 72),
+};
+const batch = {},
+  dummy = new T.Object3D(),
+  lit = new T.MeshLambertMaterial(),
+  glow = new T.MeshBasicMaterial();
+const walls = [],
+  blocks = [],
+  lights = [],
+  signs = [],
+  peds = [],
+  birds = [],
+  windows = [],
+  trees = [];
+const col = (x) => new T.Color(x);
+function put(type, x, y, z, w, h, d, color, rot = 0) {
+  const o = dummy;
+  o.position.set(x, y, z);
+  o.scale.set(w, h, d);
+  if (typeof rot === "number") o.rotation.set(0, rot, 0);
+  else o.quaternion.copy(rot);
+  o.updateMatrix();
+  (batch[type] ??= []).push([o.matrix.clone(), col(color)]);
+}
+function box(x, y, z, w, h, d, c, r = 0) {
+  put("b", x, y, z, w, h, d, c, r);
+}
+function cyl(x, y, z, w, h, d, c) {
+  put("c", x, y, z, w, h, d, c);
+}
+function bar(a, b, size, color, kind = "b") {
+  const v = b.clone().sub(a),
+    mid = a.clone().lerp(b, 0.5);
+  put(
+    kind,
+    mid.x,
+    mid.y,
+    mid.z,
+    size,
+    v.length(),
+    size,
+    color,
+    new T.Quaternion().setFromUnitVectors(new V(0, 1, 0), v.normalize()),
+  );
+}
+function mesh(g, m, x, y, z) {
+  const ob = new T.Mesh(g, m);
+  ob.position.set(x, y, z);
+  world.add(ob);
+  return ob;
+}
+function flush() {
+  for (const [type, parts] of Object.entries(batch)) {
+    const g = geo[type] || geo.b,
+      m = new T.InstancedMesh(g, type === "glow" ? glow : lit, parts.length);
+    parts.forEach(([mat, c], i) => {
+      m.setMatrixAt(i, mat);
+      m.setColorAt(i, c);
+    });
+    m.castShadow = type !== "glow";
+    m.receiveShadow = type !== "glow";
+    world.add(m);
+    parts.length = 0;
+  }
+}
+function obstacle(x, z, w, d, show = true, h = 5) {
+  const b = { x, z, w, d, h };
+  walls.push(b);
+  if (show) blocks.push(b);
+}
+function canvasTex(w, h, fn) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  fn(c.getContext("2d"), w, h);
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+function flat(x, y, z, w, d, mat) {
+  let m = mesh(new T.PlaneGeometry(w, d), mat, x, y, z);
+  m.rotation.x = -PI / 2;
+  m.receiveShadow = true;
+  return m;
+}
+const tile = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = "#c6c3b9";
+  g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 8; i++)
+    for (let j = 0; j < 8; j++) {
+      g.fillStyle = pick(["#eee7db", "#e7e3d9", "#ede9e2", "#e9e4de"]);
+      g.fillRect(i * 64, j * 64, 63, 63);
+    }
+  for (let i = 0; i < 40000; i++) {
+    g.fillStyle = rand() < 0.5 ? "#65617616" : "#fffffc44";
+    g.fillRect(rand() * w, rand() * h, 2, 2);
+  }
+});
+function surface(x, z, w, d, color, y = 0.025) {
+  const tex = tile.clone();
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.repeat.set(w / 15, d / 15);
+  flat(x, y, z, w, d, new T.MeshLambertMaterial({ color, map: tex }));
+}
+const contact = canvasTex(128, 128, (g) => {
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, "#1429319e");
+  grad.addColorStop(0.52, "#19313648");
+  grad.addColorStop(1, "#243a4100");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+});
+const shadeMat = new T.MeshBasicMaterial({ map: contact, transparent: true, depthWrite: false });
+const shades = [];
+function shade(x, z, w, d) {
+  shades.push([x, z, w, d]);
+}
+function addShades() {
+  const g = new T.PlaneGeometry(1, 1);
+  g.rotateX(-PI / 2);
+  const sh = new T.InstancedMesh(g, shadeMat, shades.length);
+  shades.forEach(([x, z, w, d], i) =>
+    sh.setMatrixAt(i, new T.Matrix4().makeScale(w, 1, d).setPosition(x, 0.101, z)),
+  );
+  world.add(sh);
+}
+function label(str, x, y, z, w, h, opts = {}) {
+  const tex = canvasTex(1536, 224, (g, W, H) => {
+    g.font = opts.font || '173px HDU, "Kaiti SC", serif';
+    g.textBaseline = "middle";
+    g.textAlign = "center";
+    g.fillStyle = opts.color || "#fff9dc";
+    g.shadowColor = "#51271c";
+    g.shadowOffsetY = 4;
+    g.shadowBlur = 6;
+    for (let i = 0; i < str.length; i++)
+      g.fillText(str[i], ((i + 0.5) * W) / str.length, H * 0.53, W / str.length);
+  });
+  const m = mesh(
+    new T.PlaneGeometry(w, h),
+    new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
+    x,
+    y,
+    z,
+  );
+  m.rotation.y = opts.rot || 0;
+  signs.push(m);
+}
+const white = "#fffaf0",
+  stone = "#e1d2bb",
+  brick = "#cb6951",
+  ink = "#29475d",
+  red = "#e4342b";
+function gate() {
+  const z = 104,
+    X = 33;
+  // The truss follows a rising curve and is braced on all three faces.
+  const p = (i, j) => {
+    let t = i / 30;
+    return new V(
+      -40 + 73 * t,
+      7.1 + 6.3 * t * t * t + 1.2 * (1 - t) ** 4 + (j === 2 ? 2.25 : 0),
+      z + [2.55, -2.55, 0][j],
+    );
+  };
+  for (let i = 0; i <= 30; i++)
+    for (let j = 0; j < 3; j++) {
+      const a = p(i, j),
+        b = p(i, (j + 1) % 3);
+      bar(a, b, 0.115, red);
+      if (i < 30) {
+        bar(a, p(i + 1, j), 0.26, red);
+        bar(a, p(i + 1, (j + 1) % 3), 0.115, "#ed4b36");
+      }
+    }
+  for (const x of [-21, 20]) {
+    const y = p(((x + 40) / 73) * 30, 0).y;
+    for (let i = -1; i <= 1; i++)
+      for (const s of [-1, 1]) {
+        const u = x + i * 1.9,
+          v = z + s * 1.65;
+        cyl(u, y / 2, v, 0.84, y, 0.84, white);
+        cyl(u, 0.45, v, 1.02, 0.9, 1.02, "#b4b3ad");
+        cyl(u, y - 0.35, v, 1.1, 0.45, 1.1, white);
+      }
+    box(x, y - 0.21, z, 6, 0.45, 5.9, stone);
+    obstacle(x, z, 4.8, 4, false);
+  }
+  for (const s of [-1, 1]) {
+    box(X + s * 2.35, 10.9, z, 1, 21.8, 5.8, brick);
+    for (let k = 1; k <= 21; k++) box(X + s * 2.35, k, z, 0.995, 0.042, 5.84, "#ad5440");
+  }
+  box(X, 22, z, 5.2, 13.5, 2.4, "#e17b57");
+  box(X, 7.6, z, 3.8, 15.2, 3.2, "#466c86");
+  for (let k = 0; k < 18; k++) box(X, 0.8 * k + 1, z + 1.75, 4, 0.15, 0.43, white);
+  for (let s of [-1, 1]) box(X + s * 1.7, 8, z + 2, 0.18, 16, 0.25, white);
+  obstacle(X, z, 6.2, 6, true, 29);
+  const clockTex = canvasTex(512, 512, (g) => {
+    g.translate(256, 256);
+    g.fillStyle = "#f7faf5";
+    g.beginPath();
+    g.arc(0, 0, 248, 0, tau);
+    g.fill();
+    g.strokeStyle = "#19448c";
+    g.lineWidth = 18;
+    g.stroke();
+    g.fillStyle = "#22467d";
+    for (let i = 0; i < 60; i++) {
+      g.rotate(tau / 60);
+      g.fillRect(-4, -219, i % 5 === 0 ? 13 : 6, i % 5 === 0 ? 36 : 14);
+    }
+    g.lineWidth = 14;
+    g.beginPath();
+    g.moveTo(-105, -76);
+    g.lineTo(0, 0);
+    g.lineTo(135, -94);
+    g.stroke();
+  });
+  for (let s of [-1, 1]) {
+    let fa = mesh(
+      new T.PlaneGeometry(3.7, 3.7),
+      new T.MeshBasicMaterial({ map: clockTex, transparent: true }),
+      X,
+      25.75,
+      z + s * 1.22,
+    );
+    fa.rotation.y = s === 1 ? 0 : PI;
+  }
+  // Stone name wall on the east side of the approach.
+  box(21, 1.68, z + 6, 21, 3.36, 1.35, "#9b503e");
+  box(21, 0.22, z + 6, 21.8, 0.44, 2, stone);
+  box(21, 3.34, z + 6, 21.2, 0.15, 1.55, "#e2b394");
+  obstacle(21, z + 6, 21, 1.6, false);
+  label("杭州电子科技大学", 21, 2.05, z + 6.71, 18.8, 2.25);
+  for (let s of [-1, 1]) {
+    box(15 * s, 0.17, z, 3, 0.32, 13, "#bcafa5");
+    box(15 * s, 1.55, z, 2.3, 2.68, 3, "#eee6d9");
+    box(15 * s, 1.87, z, 2.35, 1.44, 3.05, "#608095");
+    box(15 * s, 3, z, 2.85, 0.3, 3.65, ink);
+    obstacle(15 * s, z, 2.6, 3.6, false);
+    for (let i = 0; i < 6; i++) {
+      cyl(s * (2 + i * 1.64), 0.56, 102, 0.29, 1.1, 0.29, ink);
+      cyl(s * (2 + i * 1.64), 0.89, 102, 0.3, 0.17, 0.3, white);
+    }
+  }
+}
+function monument() {
+  const z = 9;
+  for (let i = 0; i < 4; i++) put("disk", 0, i * 0.17 + 0.1, z, 14 - i * 0.86, 0.18, 14 - i * 0.86, stone);
+  for (let i = 0; i < 3; i++) {
+    const a = (tau * i) / 3 + PI,
+      x = Math.sin(a) * 4.35,
+      b = z + Math.cos(a) * 4.35;
+    box(x, 7, b, 1.65, 13.8, 1.6, "#edbf94", a);
+    cyl(x, 13.85, b, 1.7, 1.12, 1.7, "#e7ae80");
+    box(x, 1.65, b, 1.9, 2, 1.95, "#ca916a", a);
+    for (let j = 0; j < 8; j++) box(x, 2 + j * 1.4, b, 1.69, 0.07, 1.64, "#ca9067", a);
+  }
+  for (let i = 0; i < 36; i++) {
+    const a = (i / 36) * tau;
+    box(Math.sin(a) * 4.2, 12.2, z + Math.cos(a) * 4.2, 0.77, 1.36, 0.52, "#805039", a);
+    box(Math.sin(a) * 4.49, 12.2, z + Math.cos(a) * 4.49, 0.31, 0.44, 0.1, "#e7bf70", a);
+  }
+  cyl(0, 9, z, 0.15, 18, 0.15, white);
+  obstacle(0, z, 7, 7, false);
+}
+const facadeTextures = [];
+function facade(kind) {
+  const map = canvasTex(1024, 1024, (g, W, H) => {
+    const n = 8;
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) {
+        let x = i * 128,
+          y = j * 128;
+        g.fillStyle = kind === 0 ? "#c76b57" : kind === 1 ? "#f6e7d3" : "#879fb2";
+        g.fillRect(x, y, 128, 128);
+        for (let b = 0; b < 15; b++) {
+          g.fillStyle = "#451b2a1c";
+          g.fillRect(x, y + b * 9, 128, 1);
+        }
+        const d = kind === 2 ? 0 : kind === 1 ? 13 : 7,
+          h = kind === 2 ? 120 : 82;
+        g.fillStyle = "#553f3e";
+        g.fillRect(x + d, y + 11, 128 - d * 2, h + 2);
+        const gr = g.createLinearGradient(0, y, 0, y + h);
+        gr.addColorStop(0, pick(["#305269", "#386078", "#4d7589"]));
+        gr.addColorStop(1, pick(["#7fadc5", "#96bdcb", "#55768c", "#5c8ba4"]));
+        g.fillStyle = gr;
+        g.fillRect(x + d + 4, y + 17, 120 - d * 2, h - 5);
+        if (rand() < 0.35) {
+          g.fillStyle = "#fff6de85";
+          g.fillRect(x + d + 4, y + 17, 35, h - 6);
+        }
+        g.fillStyle = "#e9ebdf";
+        g.fillRect(x + d, y + 12, 3, h);
+        for (let m = 1; m <= 2; m++) g.fillRect(x + d + ((128 - d * 2) * m) / 3, y + 14, 2, h - 4);
+        g.fillRect(x + d, y + 34, 128 - 2 * d, 2);
+        g.fillRect(x, y + 11 + h, 128, 6);
+      }
+  });
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  return map;
+}
+function wallFace(x, y, z, w, h, n, kind, r = 0) {
+  const map = (facadeTextures[kind] ??= facade(kind)).clone();
+  map.repeat.set(Math.max(2, Math.round(w / 3.5)) / 8, n / 8);
+  const mat = new T.MeshLambertMaterial({ map, emissiveMap: map });
+  const m = mesh(new T.PlaneGeometry(w, h), mat, x, y, z);
+  m.rotation.y = r;
+  m.receiveShadow = true;
+  windows.push(mat);
+}
+function school(x, z, w, d, n, kind = 0) {
+  const h = n * 3.32,
+    base = kind === 0 ? brick : stone;
+  obstacle(x, z, w + 0.5, d + 0.5, true, h);
+  box(x, h / 2, z, w, h, d, base);
+  for (let i = 0; i < 4; i++) {
+    const r = (i * PI) / 2;
+    wallFace(
+      x + Math.sin(r) * (w / 2 + 0.03),
+      h / 2,
+      z + Math.cos(r) * (d / 2 + 0.03),
+      i % 2 ? d : w,
+      h,
+      n,
+      kind,
+      r,
+    );
+  }
+  for (const s of [-1, 1]) {
+    for (const p of [-1, 1]) box(x + s * (w / 2 - 0.5), h / 2, z + (p * d) / 2, 1.35, h, 0.65, white);
+    for (let u = 0; u <= 3; u++) box(x + s * (w * 0.17 + u * w * 0.08), h / 2, z + d / 2, 0.28, h, 0.38, white);
+  }
+  for (let i = 1; i < n; i++) box(x, i * 3.32, z, w + 0.46, 0.23, d + 0.46, white);
+  box(x, h + 0.25, z, w + 1, 0.52, d + 1, white);
+  box(x, h + 0.56, z, w - 0.4, 0.14, d - 0.4, "#b0b6b8");
+  box(x, h * 0.5, z + d * 0.5, 6, h + 1, 0.92, white);
+  wallFace(x, h * 0.5, z + d * 0.5 + 0.48, 4.5, h, n, 2);
+  box(x, 3.7, z + d * 0.5 + 1.25, 8, 0.35, 3.75, white);
+  box(x, 1.85, z + d * 0.5 + 0.6, 5.2, 3.7, 0.1, ink);
+  for (const s of [-1, 1]) cyl(x + 3.2 * s, 1.85, z + d / 2 + 2.4, 0.39, 3.7, 0.39, stone);
+  for (let i = 0; i < 3; i++) box(x + w * 0.23 - i * 3, h + 1.35, z, 2.6, 1.5, 3.3, "#d6d6ce");
+  box(x - w * 0.3, h + 1.5, z - 1, 6, 2, 5, base);
+  shade(x, z, w * 1.6, d * 2.4);
+}
+function library() {
+  const z = -69;
+  obstacle(0, z + 10, 37.5, 3, false);
+  obstacle(0, z + 12, 16, 2, false);
+  for (const s of [-1, 1]) school(22 * s, z - 6, 16, 16, 3, 1);
+  obstacle(0, z, 36, 19, true, 29);
+  box(0, 14, z - 1, 36, 28, 16, "#dca786");
+  for (let i = -6; i <= 6; i++) {
+    const x = i * 2.9,
+      b = z + 8 + 2.95 * (i / 6) ** 2,
+      a = -i * 0.055;
+    box(x, 14, b - 2, 3.1, 28, 4.2, "#e4b592", a);
+    for (let j = 1; j < 9; j++) box(x, 3.12 * j + 1.36, b + 0.14, 3, 1.61, 0.16, "#375971", a);
+    for (const s of [-1, 1]) box(x + s * 0.82, 14.34, b + 0.235, 0.09, 21.82, 0.14, "#dbb393", a);
+    if (Math.abs(i) > 4 || Math.abs(i) < 2) box(x, 14, b + 0.32, 0.65, 28, 0.55, "#e9bc99", a);
+    box(x, 28, b + 0.09, 3.1, 0.6, 1.2, stone, a);
+  }
+  for (let s of [-1, 1]) {
+    box(18.65 * s, 14, -61.6, 2.8, 29.5, 6.9, "#e1ad82");
+    for (let i = 0; i < 16; i++) box(18.65 * s, 1 + i * 1.77, -58.1, 2.82, 0.065, 0.12, "#c38d69");
+  }
+  for (let k = -3; k <= 3; k++) box(k * 2.8, 14.5, -60.08, 0.43, 27.5, 1.75, "#edc599");
+  box(0, 3, z + 9.9, 15, 6, 0.6, ink);
+  for (let i = -3; i <= 3; i++) box(i * 2, 3, z + 10.4, 0.38, 6, 0.38, stone);
+  box(0, 6.5, z + 11, 16, 2.5, 3.2, "#e7be9b");
+  label("图书馆", 0, 6.57, z + 12.7, 7, 2.38);
+  for (let i = -1; i <= 1; i += 2) box(i * 7.45, 2.9, z + 12, 0.97, 5.8, 1, stone);
+  for (let i = 0; i < 7; i++) box(0, 0.105 * i, z + 14 - i * 0.5, 16 - i * 0.19, 0.2, 0.58, stone);
+  for (let i = -1; i <= 1; i += 2) wallFace(i * 18.04, 14, z - 1, 16, 28, 8, 1, (i * PI) / 2);
+  wallFace(0, 14, z - 9.05, 36, 28, 8, 1, PI);
+}
+
+const waterUniforms = { time: { value: 0 }, tint: { value: col("#36bdd4") }, shine: { value: 1 } };
+function lake() {
+  const water = new T.ShaderMaterial({
+    uniforms: waterUniforms,
+    vertexShader: `
+ varying vec3 pos;
+ void main(){pos=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
+    fragmentShader: `varying vec3 pos;uniform float time,shine; uniform vec3 tint;
+ void main(){
+ vec2 p=pos.xz;
+ float a=sin(p.y*5.+sin(p.x*0.9+time)*.8+time*1.2)+sin(p.y*3.6+sin(p.x*1.7-time)*.6-time);
+ float b=sin(p.x*.4+p.y*.36+time*.35)*.07;
+ vec3 rgb=tint*(.96+b+a*.064)+vec3(smoothstep(1.82,1.98,a))*.48*shine;
+ gl_FragColor=vec4(rgb,1.);
+ #include <colorspace_fragment>
+ }`,
+  });
+  function ellipse(w, d, mat, y) {
+    const m = mesh(new T.CircleGeometry(1, 112), mat, 73, y, 102);
+    m.scale.set(w, d, 1);
+    m.rotation.x = -PI / 2;
+    m.receiveShadow = true;
+  }
+  ellipse(37.4, 29.4, new T.MeshLambertMaterial({ color: "#efdac0" }), 0.091);
+  ellipse(36, 28, water, 0.104);
+  for (let i = 0; i < 66; i++) {
+    let a = (tau * i) / 66,
+      x = 73 + 37 * Math.sin(a),
+      z = 102 + 29 * Math.cos(a);
+    cyl(x, 0.6, z, 0.21, 1.04, 0.21, stone);
+    let p = new V(x, 1, z),
+      q = new V(73 + 37 * Math.sin(a + tau / 66), 1, 102 + 29 * Math.cos(a + tau / 66));
+    bar(p, q, 0.12, "#fff5d9");
+    bar(p.add(new V(0, -0.55, 0)), q.add(new V(0, -0.55, 0)), 0.07, "#fff5d9");
+  }
+  for (let i = 0; i < 65; i++) {
+    let a = rand() * tau,
+      r = 0.78 + rand() * 0.18,
+      x = 73 + 36 * r * Math.cos(a),
+      z = 102 + 28 * r * Math.sin(a);
+    cyl(x, 0.13, z, 1.1, 0.04, 0.88, "#5baf62");
+    if (rand() < 0.45) put("leaf", x, 0.29, z, 0.47, 0.38, 0.47, "#ffe2ec");
+  }
+  // Eastern stream
+  box(75, 0.039, 8, 3, 0.05, 107, "#52bace");
+  for (let z of [-28, 9, 38, 57]) {
+    box(75, 0.124, z, 8, 0.18, 5, stone);
+    for (let s of [-1, 1]) box(75, 0.73, z + s * 2.5, 8, 0.92, 0.22, stone);
+  }
+}
+function stadium() {
+  const x = 114,
+    z = -25;
+  const tex = canvasTex(1024, 1560, (g, w, h) => {
+    g.fillStyle = "#82bf61";
+    g.fillRect(0, 0, w, h);
+    g.lineWidth = 4;
+    const rim = (s, c) => {
+      g.beginPath();
+      g.roundRect(s, s, w - 2 * s, h - 2 * s, 510 - s);
+      g.fillStyle = c;
+      g.fill();
+      g.strokeStyle = "white";
+      g.stroke();
+    };
+    for (let j = 0; j <= 6; j++) rim(28 + j * 29, j === 6 ? "#66b55b" : "#ed8261");
+    g.strokeRect(219, 410, 586, 740);
+    g.strokeRect(370, 410, 284, 124);
+    g.strokeRect(370, 1026, 284, 124);
+    g.strokeRect(219, 779, 586, 2);
+    g.beginPath();
+    g.arc(512, 780, 99, 0, tau);
+    g.stroke();
+  });
+  flat(x, 0.12, z, 50, 71, new T.MeshLambertMaterial({ map: tex }));
+  for (const s of [-1, 1]) {
+    box(x, 0.14, z + s * 18, 6, 0.1, 1, white);
+    for (let j = -1; j <= 1; j += 2) cyl(x + j * 2.6, 1.2, z + s * 18, 0.15, 2.4, 0.15, white);
+    box(x, 2.4, z + s * 18, 5.4, 0.16, 0.16, white);
+  }
+  for (let i = 0; i < 6; i++) box(141 + i, 0.36 * i, z, 1.1, 0.86, 37, i % 2 ? white : "#5988bd");
+  box(144, 5, z, 8, 0.25, 38, white);
+  obstacle(144, z, 6, 37, false);
+  const gx = -109,
+    gz = -78;
+  put("disk", gx, 6, gz, 42, 12, 40, "#a8cada");
+  obstacle(gx, gz, 39, 39, true, 15);
+  put("disk", gx, 12, gz, 48, 1.35, 46, white);
+  put("disk", gx, 13.2, gz, 41, 1.23, 39, "#bfcfd7");
+  put("disk", gx, 14.1, gz, 24, 1, 23, "#82aaba");
+  for (let i = 0; i < 36; i++) {
+    let a = (tau * i) / 36;
+    const at = (r, h) => new V(gx + r * Math.cos(a), h, gz + r * Math.sin(a));
+    bar(at(20, 0), at(22, 12), 0.48, white);
+    bar(at(23.5, 12.5), at(11, 14.2), 0.33, white);
+  }
+}
+function tree(x, z, h = 7, pink = false, thin = false) {
+  trees.push([x, z, h, pink]);
+  const bark = pick(["#744c39", "#86553a", "#584034"]),
+    r = h / 8;
+  cyl(x, h * 0.26, z, 0.57 * r, h * 0.52, 0.57 * r, bark);
+  shade(x, z, h, h * 0.92);
+  const c = pink
+    ? pick(["#ff97ab", "#ffa3bc", "#ffbbcf"])
+    : pick(["#69aa4f", "#429864", "#96c64c", "#b3ca48", "#53ab71", "#347e59"]);
+  if (thin) {
+    put("cone", x, h * 0.65, z, h * 0.42, h * 0.87, h * 0.42, c);
+    return;
+  }
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2.4 + h,
+      d = h * (i === 0 ? 0 : 0.226),
+      dx = d * Math.cos(a),
+      dz = d * Math.sin(a),
+      y = h * (i === 0 ? 0.87 : 0.6 + rand() * 0.15);
+    if ((pink || z > 80) && i > 0) {
+      const tint = pink ? "#ffd1da" : col(c).multiplyScalar(1.33);
+      for (let j = 0; j < 3; j++) {
+        const theta = a + j * 0.86 - 0.73,
+          L = h * (0.15 + 0.035 * Math.cos(i + j + z)),
+          D = h * (0.15 + 0.05 * Math.cos(z + j));
+        put(
+          "rock",
+          x + dx + Math.sin(theta) * L,
+          y + h * 0.095,
+          z + dz + Math.cos(theta) * L,
+          D,
+          D * 0.9,
+          D,
+          tint,
+          theta,
+        );
+      }
+    }
+    if (i === 1 || i === 3) bar(new V(x, h * 0.27, z), new V(x + dx, y, z + dz), r * 0.26, bark, "c");
+    put(
+      "leaf",
+      x + dx,
+      y,
+      z + dz,
+      h * (0.46 + rand() * 0.12),
+      h * (pink ? 0.34 : 0.47),
+      h * 0.51,
+      col(c).multiplyScalar(i === 0 ? 1.23 : 0.82 + rand() * 0.24),
+      a,
+    );
+  }
+}
+function lamp(x, z) {
+  cyl(x, 2.24, z, 0.13, 4.45, 0.13, ink);
+  cyl(x, 0.37, z, 0.32, 0.7, 0.32, ink);
+  box(x, 4.56, z, 0.66, 0.54, 0.66, "#ffeab4");
+  box(x, 4.87, z, 0.87, 0.15, 0.87, ink);
+  put("glow", x, 4.59, z, 0.71, 0.4, 0.71, "#fff2b9");
+}
+function bench(x, z) {
+  for (let j = 0; j < 4; j++) box(x, 0.55, z + j * 0.18, 3, 0.12, 0.165, "#bf7245");
+  for (let i of [-1, 1]) {
+    box(x + i, 0.27, z + 0.24, 0.16, 0.57, 0.72, ink);
+    box(x + i, 0.88, z, 0.1, 0.84, 0.13, ink);
+  }
+  for (let j = 0; j < 2; j++) box(x, 1 + j * 0.25, z, 3, 0.2, 0.1, "#ce8756");
+}
+function bed(x, z, w, d) {
+  box(x, 0.23, z, w, 0.45, d, stone);
+  box(x, 0.55, z, w - 0.26, 0.59, d - 0.25, "#589337");
+  for (let i = 0; i < w * d * 0.93; i++)
+    put(
+      "rock",
+      x + (rand() - 0.5) * (w - 0.6),
+      0.8 + rand() * 0.21,
+      z + (rand() - 0.5) * (d - 0.65),
+      0.65,
+      0.42,
+      0.68,
+      pick(["#ef4378", "#ff889b", "#ffca46", "#fffbd5"]),
+    );
+}
+function gardens() {
+  for (let side of [-1, 1]) {
+    for (let i = 0; i < 7; i++) {
+      const z = 124 + i * 8.7;
+      tree(side * (22 + rand() * 3), z, 8 + rand() * 4, i === 1 || i === 3 || i === 5);
+      tree(side * (31 + rand() * 2), z + 1, 9 + rand() * 5, i === 3);
+      if (i !== 0 || side < 0) lamp(side * 18.5, z - 3);
+      bed(side * 20, z, 2.3, 7.5);
+    }
+    for (let i = 0; i < 14; i++) {
+      const z = 91 - i * 12;
+      if (Math.abs(z - 9) < 9) continue;
+      const a = side * (15 + rand() * 2);
+      tree(a, z, 6.4 + rand() * 3, i % 4 === 1);
+      if (i % 2 === 0) {
+        bench(a, z + 4);
+        lamp(side * 12.5, z + 3);
+      }
+      if (i < 5) bed(side * 10.8, z, 2.4, 8);
+    }
+    for (let i = 0; i < 9; i++) {
+      const z = 47 - i * 12;
+      if (Math.abs(z - 9) < 7) continue;
+      tree(side * 81, z, 7 + rand() * 3, i % 3 === 0);
+      lamp(side * 87, z);
+    }
+    for (let i = 0; i < 16; i++) {
+      const x = i * 8 + 13;
+      tree(x * side, -114, 6 + rand() * 4, i % 3 === 1);
+      tree(x * side, -95, 7 + rand() * 3, i % 3 === 1);
+      if (i % 2 === 1) lamp(side * x, -98);
+    }
+    for (let i = 0; i < 12; i++) tree(side * (12 + rand() * 3), -123 - i * 6, 6 + rand() * 3, i % 4 === 0);
+    for (let i = 0; i < 6; i++) {
+      tree(side * (27 + i * 8), -8, 7 + rand() * 2);
+      tree(side * (27 + i * 8), 24, 7 + rand() * 2);
+    }
+    bed(side * 17, 17, 6, 3);
+    bed(side * 17, 1, 6, 3);
+  }
+  bed(21, 112.4, 20, 2);
+  bed(-26, 111, 15, 3);
+  for (let i = 0; i < 8; i++) {
+    tree(-29 - i * 5, 101, 7 + rand() * 4, i % 2 === 0);
+    tree(-34 - i * 6, 82, 9 + rand() * 4);
+  }
+  for (let i = 0; i < 23; i++) {
+    let a = (i * tau) / 23;
+    if (a > 2.6 && a < 4.3) continue;
+    tree(73 + 44 * Math.cos(a), 102 + 36 * Math.sin(a), 7 + rand() * 4, i % 4 === 0);
+  }
+  for (let i = 0; i < 420; i++) {
+    let x = rand() * 320 - 160,
+      z = rand() * 350 - 185;
+    if (
+      Math.abs(x) < 28 ||
+      Math.abs(z - 9) < 11 ||
+      Math.abs(z + 105) < 15 ||
+      Math.abs(Math.abs(x) - 86) < 6 ||
+      Math.abs(z - 74) < 5
+    )
+      continue;
+    if ((x > 81 && z < 12 && z > -90) || Math.hypot((x - 73) / 45, (z - 102) / 36) < 1.1) continue;
+    if (walls.some((b) => Math.abs(x - b.x) < b.w / 2 + 3 && Math.abs(z - b.z) < b.d / 2 + 4)) continue;
+    tree(x, z, 4 + rand() * 8, rand() < 0.12, rand() < 0.35);
+  }
+  for (let i = 0; i < 200; i++) {
+    const a = i * 2.4,
+      r = 225 + rand() * 68;
+    tree(r * Math.cos(a), r * Math.sin(a), 10 + rand() * 9, false, true);
+  }
+}
+function landscaping() {
+  for (const [x, z] of trees) if (Math.abs(x) < 158 && z < 180 && z > -202) obstacle(x, z, 0.32, 0.32, false);
+  for (let s of [-1, 1]) {
+    for (let j = 0; j < 3; j++) {
+      const x = s * 14.8,
+        z = 123 + j * 11;
+      bed(x, z, 3.7, 9);
+      for (let k = 0; k < 16; k++) {
+        put(
+          "leaf",
+          x + rand() * 1.3 * s,
+          0.94,
+          z + rand() * 7.5 - 3.75,
+          1.7,
+          1.14,
+          1.9,
+          pick(["#5fac43", "#88bd41", "#519a37"]),
+          k,
+        );
+      }
+      obstacle(x, z, 3.7, 9, false);
+    }
+  }
+  for (let i = 0; i < 145; i++) {
+    let a = (i * tau) / 145,
+      r = 184 + rand() * 30;
+    if (Math.abs(Math.cos(a)) < 0.15) continue;
+    tree(Math.cos(a) * r, Math.sin(a) * r, 10 + rand() * 8, false, true);
+  }
+}
+function ground() {
+  box(0, -0.51, 0, 1000, 1, 1000, "#9dcb64");
+  surface(0, 140, 40, 86, "#fffdfa");
+  surface(0, 25, 29, 155, white, 0.03);
+  surface(0, 9, 178, 22, white, 0.033);
+  surface(0, 9, 48, 38, white, 0.034);
+  surface(0, -46, 42, 19, white, 0.035);
+  surface(0, -149, 16, 90, white);
+  surface(0, -100, 292, 15, white);
+  surface(0, 75, 184, 9, white, 0.03);
+  surface(30, 54, 8, 42, white, 0.04);
+  for (let s of [-1, 1]) {
+    surface(s * 85, -7, 9, 170, white);
+    surface(s * 37, -38, 60, 10, white);
+    surface(s * 33, 30, 44, 8, white);
+    surface(s * 97, -49, 45, 9, white);
+    for (let j = 0; j < 3; j++) surface(s * 66, -125 - j * 24, 119, 6, white, 0.033);
+    for (let j = 0; j < 4; j++) box(s * (3.5 + j * 3.6), 0.051, 142, 0.14, 0.035, 76, "#b8b0a8");
+    for (let i = 0; i < 6; i++) box(s * 7, 0.045, 85 - i * 11, 0.3, 0.026, 10.8, "#c7b19c");
+    for (let i = 0; i < 6; i++) box(s * (2 + i * 3.1), 0.063, 129, 2.4, 0.03, 0.38, "#c2afa0");
+  }
+  for (let i = 0; i < 9; i++) box(0, 0.044, 117 + i * 7, 38, 0.012, 0.12, "#bdb6a7");
+  box(0, 0.059, -105, 330, 0.024, 10, "#75818c");
+  for (let i = 0; i < 38; i++) box(-153 + 8 * i, 0.079, -105, 5, 0.01, 0.18, white);
+  for (let i = 0; i < 10; i++) box(-5 + i * 1.1, 0.087, -105, 0.5, 0.016, 9, white);
+  for (const [x, z] of [
+    [-48, 46],
+    [47, 46],
+    [-48, -18],
+    [48, -18],
+    [-52, -59],
+    [52, -59],
+  ]) {
+    school(x, z, 40, 13, 5);
+    school(x, z - 15, 37, 10, 5, 1);
+    box(x + 13, 9, z - 8, 4, 4, 12, "#9bbdd3");
+  }
+  school(-110, 54, 38, 18, 7, 1);
+  school(111, 49, 43, 14, 5);
+  school(105, -79, 36, 13, 4, 1);
+  for (let j = 0; j < 3; j++) for (let i of [-3, -2, -1, 1, 2, 3]) school(i * 40, -137 - j * 24, 31, 11, 6, 1);
+  // The distant city has a lower contrast to preserve the campus silhouette.
+  for (let i = 0; i < 85; i++) {
+    const a = i * 2.3999,
+      r = 313 + rand() * 110,
+      h = 14 + rand() * 39;
+    box(
+      Math.sin(a) * r,
+      h / 2 - 6,
+      Math.cos(a) * r,
+      13 + rand() * 18,
+      h,
+      17,
+      pick(["#acc0d0", "#9babbf", "#ccd4d9"]),
+    );
+  }
+}
+function pedestrians() {
+  for (let i = 0; i < 28; i++) {
+    const g = new T.Group(),
+      parts = [];
+    function make(x, y, z, w, h, d, c, sphere = false) {
+      let m = new T.Object3D();
+      m.kind = sphere ? "leaf" : "b";
+      m.tint = col(c);
+      m.position.set(x, y, z);
+      m.scale.set(w, h, d);
+      m.castShadow = false;
+      g.add(m);
+      return m;
+    }
+    const shirt =
+      i === 26
+        ? "#f4b04b"
+        : i === 27
+          ? "#3079da"
+          : pick(["#faf5e6", "#2864ac", "#ea9346", "#fff9f4", "#293851", "#eca3a0"]);
+    make(0, 1.06, 0, 0.51, 0.66, 0.34, shirt);
+    make(0, 1.58, 0, 0.45, 0.49, 0.43, "#f4c5a0", true);
+    make(0, 1.72, -0.025, 0.49, 0.35, 0.48, "#423333", true);
+    make(0, 1.08, -0.22, 0.42, 0.5, 0.19, ink);
+    make(0, 1.02, -0.33, 0.32, 0.18, 0.06, "#4d7395");
+    for (let s of [-1, 1]) {
+      make(0.153 * s, 1.26, 0.157, 0.066, 0.28, 0.06, ink);
+      make(0.09 * s, 1.59, 0.192, 0.033, 0.05, 0.031, "#492e27");
+    }
+    for (let s of [-1, 1]) {
+      const leg = new T.Group(),
+        arm = new T.Group();
+      g.add(leg, arm);
+      leg.position.set(s * 0.137, 0.8, 0);
+      arm.position.set(s * 0.32, 1.29, 0);
+      leg.add(make(0, -0.36, 0, 0.18, 0.72, 0.2, "#40556e"), make(0, -0.71, 0.035, 0.195, 0.14, 0.32, white));
+      arm.add(make(0, -0.25, 0, 0.125, 0.52, 0.18, shirt), make(0, -0.54, 0, 0.12, 0.09, 0.15, "#efbe9a"));
+      parts.push(leg, arm);
+    }
+    const a = i < 16 ? rand() * 15 - 7.5 : rand() * 6 + 5;
+    g.scale.setScalar(i === 27 ? 0.93 : 1);
+    peds.push({ g, parts, a, n: i, t: rand(), speed: 1 + rand() * 0.58 });
+  }
+}
+// Animate the individual joints but render every pedestrian together in two draw calls.
+const crowds = [];
+function batchPeople() {
+  for (const kind of ["leaf", "b"]) {
+    const pieces = [];
+    peds.forEach(({ g }) =>
+      g.traverse((m) => {
+        if (m.kind === kind) pieces.push(m);
+      }),
+    );
+    const model = new T.InstancedMesh(geo[kind], lit, pieces.length);
+    pieces.forEach((p, i) => model.setColorAt(i, p.tint));
+    model.frustumCulled = false;
+    model.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    world.add(model);
+    crowds.push({ model, pieces });
+  }
+}
+function skySetup() {
+  const uniforms = { top: { value: col("#399dfa") }, bottom: { value: col("#e5f9ff") } };
+  const dome = mesh(
+    new T.SphereGeometry(690, 32, 24),
+    new T.ShaderMaterial({
+      uniforms,
+      side: T.BackSide,
+      depthWrite: false,
+      vertexShader:
+        "varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+      fragmentShader: `varying vec3 v;uniform vec3 top,bottom;void main(){
+ float t=clamp(normalize(v).y*1.86,0.,1.);
+ gl_FragColor=vec4(mix(bottom,top,pow(t,.62)),1.);
+ #include <colorspace_fragment>
+ }`,
+    }),
     0,
-    "1500 米是 300 米加三整圈。他第一次经过终点线时才跑了 300 米，先别急着喊冲刺。",
-  ],
-  [
-    "图书馆",
-    50,
-    15,
-    50,
-    28,
-    "book",
-    "查到书在三楼了。到了书架前，手机截图里的哪个号码能帮你找到它？",
-    ["ISBN", "索书号", "馆藏条码"],
-    1,
-    "看索书号，再对照书架侧面的标牌和书脊上的标签。ISBN 标识的是书的版本。",
-  ],
-  [
-    "实验楼",
-    84,
-    19,
-    71,
-    31,
-    "chip",
-    "桌上有四盏灯，从左到右分别代表 8、4、2、1。第一盏和第三盏亮了，小车发回来的数字是多少？",
-    ["5", "12", "10"],
-    2,
-    "亮的是 8 和 2，加起来就是 10。同一排灯，亮记作 1，灭记作 0，写出来就是 1010。",
-  ],
-  [
-    "食堂",
-    15,
-    45,
-    31,
-    48,
-    "cup",
-    "你和室友拼单。各买一份要付 16 元和 24 元，合起来刚好能减 10 元。按原价比例分摊，你那份 16 元的饭该付多少？",
-    ["11 元", "12 元", "13 元"],
-    1,
-    "合起来原价 40 元，实付 30 元，相当于打了七五折。你付 12 元，室友付 18 元。",
-  ],
-  [
-    "湖畔",
-    82,
-    44,
-    67,
-    48,
-    "sun",
-    "想拍清水面下的鱼，手机镜头前可以加哪种滤镜，转一转就能减弱反光？",
-    ["柔光镜", "广角附加镜", "偏振镜"],
-    2,
-    "偏振镜转到合适的角度，可以减弱水面的反光。拍玻璃橱窗时也能试试。",
-  ],
-  [
-    "学生公寓",
-    16,
-    68,
-    33,
-    65,
-    "house",
-    "室友在收拾旧书，翻出一本印着“杭州电子工业学院”的教材。杭电是哪一年改成现在这个校名的？",
-    ["2004 年", "1980 年", "1956 年"],
     0,
-    "学校始创于 1956 年，1980 年成立杭州电子工业学院，2004 年更名为杭州电子科技大学。",
-  ],
-  [
-    "活动中心",
-    81,
-    70,
-    67,
-    65,
-    "flag",
-    "回母校的横幅要送去印了。杭电校训的前半句是“笃学力行”，后半句是哪四个字？",
-    ["求实创新", "守正求新", "知行合一"],
-    1,
-    "横幅上写的是“笃学力行，守正求新”。",
-  ],
-  [
-    "校门",
-    50,
-    91,
-    50,
-    83,
-    "cap",
-    "校门口碰到来参加比赛的外校同学。他问你，HDU 中间的 D 代表什么？",
-    ["Dianzi", "Digital", "Design"],
     0,
-    "杭电的英文名是 Hangzhou Dianzi University，D 来自“电子”的拼音 Dianzi。",
-  ],
-];
+  );
+  dome.renderOrder = -5;
+  const clouds = new T.Group();
+  world.add(clouds);
+  for (let i = 0; i < 12; i++) {
+    const cloud = canvasTex(1024, 448, (g, w, h) => {
+      g.filter = "blur(3px)";
+      const circles = [];
+      for (let j = 0; j < 105; j++) {
+        let x = (rand() - 0.5) * 820,
+          y = 315 - rand() * 183 * Math.exp((-x * x) / 39500),
+          r = 12 + rand() * 62;
+        circles.push([512 + x, y, r]);
+      }
+      g.beginPath();
+      for (const [x, y, r] of circles) {
+        g.moveTo(x + r, y);
+        g.arc(x, y, r, 0, tau);
+      }
+      let grad = g.createLinearGradient(0, 90, 0, 424);
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.5, "#fffdfa");
+      grad.addColorStop(0.73, "#d7efff88");
+      grad.addColorStop(0.86, "#deeeff00");
+      g.fillStyle = grad;
+      g.fill();
+    });
+    const m = new T.Sprite(new T.SpriteMaterial({ map: cloud, fog: false, depthWrite: false }));
+    const a = (tau * (i + 0.33)) / 12;
+    m.position.set(475 * Math.sin(a), 70 + rand() * 113, -475 * Math.cos(a));
+    m.scale.set(158 + rand() * 174, 80 + rand() * 98, 1);
+    clouds.add(m);
+  }
+  for (let j = 0; j < 10; j++) {
+    const g = new T.Group();
+    for (let s of [-1, 1]) {
+      const wing = new T.Mesh(geo.rock, new T.MeshBasicMaterial({ color: "#425975" }));
+      wing.scale.set(1.35, 0.12, 0.4);
+      wing.position.x = s * 0.55;
+      g.add(wing);
+    }
+    birds.push(g);
+    world.add(g);
+  }
+  return { uniforms, dome, clouds };
+}

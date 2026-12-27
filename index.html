@@ -1,23 +1,86 @@
 <!doctype html>
 <html lang="zh-CN">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#ddf4ff" />
-    <title>杭电人生 · HDU Life Simulator</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#96dcff" />
+    <title>杭电漫游 · 杭州电子科技大学下沙校区</title>
     <link rel="icon" href="plane.svg" />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=3" />
   </head>
   <body>
+    <canvas id="view" aria-label="下沙校区三维场景，拖动环顾，使用方向键移动"></canvas>
+    <div id="loading"><strong>杭电漫游</strong><span>正在搭建下沙校园…</span></div>
+    <div id="labels"></div>
     <header>
-      <div id="brand"></div>
-      <nav id="tools"></nav>
+      <div id="brand" class="glass">
+        <svg viewBox="0 0 44 44" aria-hidden="true">
+          <rect width="44" height="44" rx="13" fill="#2268ed" />
+          <path d="M6 14 22 7l16 7-16 7-16-7Z" fill="white" />
+          <path
+            d="M11 20v12m22-12v12M18 23v7m8-7v7M8 35h28"
+            stroke="white"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          />
+        </svg>
+        <div>
+          <h1>杭电漫游</h1>
+          <small>HDU CAMPUS</small>
+        </div>
+        <button id="share" aria-label="分享校园" title="分享校园"><i data-icon="pin"></i>下沙校区</button>
+      </div>
+      <div class="tools">
+        <button class="glass" id="day" aria-label="光照时段" title="切换时段">
+          <i data-icon="sun"></i><span>晴昼</span><i data-icon="chevron"></i>
+        </button>
+        <button class="glass" id="audio" aria-label="开启音乐" title="开启音乐">
+          <i data-icon="mute"></i>
+        </button>
+        <button class="glass" id="help" title="操作说明" aria-label="操作说明"><i data-icon="help"></i></button>
+        <button class="glass" id="full" title="全屏" aria-label="全屏"><i data-icon="full"></i></button>
+      </div>
     </header>
-    <main id="app"></main>
-    <dialog id="popup" aria-labelledby="popTitle"></dialog>
-    <div id="notice" role="status"></div>
-    <audio id="bgm" src="spring.m4a" loop preload="none"></audio>
-    <script src="data.js"></script>
-    <script src="app.js"></script>
+    <div id="timebox" class="glass" hidden></div>
+    <button id="mini" class="glass" title="打开校园地图" aria-label="打开校园地图">
+      <canvas id="map" width="480" height="330"></canvas><i data-icon="full"></i
+      ><span><i data-icon="pin"></i><b>南大门</b></span>
+    </button>
+    <div id="nav">
+      <div id="hint">
+        <span><kbd>W A S D</kbd> 移动</span><span><i data-icon="mouse"></i> 拖动环顾</span
+        ><span><kbd>Shift</kbd> 加速</span>
+      </div>
+      <nav class="glass">
+        <button id="walk" class="active" aria-pressed="true"><i data-icon="walk"></i>步行</button>
+        <button id="fly" aria-pressed="false"><i data-icon="fly"></i>俯瞰</button>
+        <em></em>
+        <button id="dest"><i data-icon="map"></i>地标</button>
+        <button id="shot" title="保存无界面的当前风景"><i data-icon="camera"></i>拍照</button>
+      </nav>
+    </div>
+    <aside>
+      <button class="glass" id="north" title="朝北" aria-label="朝北">
+        <span>N</span
+        ><svg viewBox="0 0 20 25">
+          <path d="M10 0 19 23 10 18 1 23Z" fill="#ff604e" />
+          <path d="M10 0 10 18 1 23Z" fill="#da3c39" />
+        </svg>
+      </button>
+      <div class="glass zoom">
+        <button id="plus" aria-label="放大"><i data-icon="plus"></i></button
+        ><button id="minus" aria-label="缩小"><i data-icon="minus"></i></button>
+      </div>
+      <button class="glass" id="reset" title="回到南大门" aria-label="回到南大门">
+        <i data-icon="home"></i>
+      </button>
+    </aside>
+    <div id="joy"><div></div></div>
+    <div id="toast" role="status"></div>
+    <dialog id="panel" class="glass" aria-labelledby="heading"></dialog>
+    <audio id="music" src="spring.m4a" preload="none" loop></audio>
+    <script src="three.min.js"></script>
+    <script src="data.js?v=3"></script>
+    <script src="app.js?v=3"></script>
   </body>
 </html>
