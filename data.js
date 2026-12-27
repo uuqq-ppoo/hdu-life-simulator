@@ -26,6 +26,70 @@ const landmarks = [
   ["五餐 · 六餐", 120, 10, -185, 117, -162, "food", 5, "1F 第五餐厅　2F 第六餐厅"],
 ];
 const diningHalls = landmarks.filter((l) => l[6] === "food");
+
+// A pin represents a street or host building. Individual storefronts on the street
+// have separate walking positions. Never invent a doorway for an unlocated listing.
+const shops = [];
+function shopFront(name, x, z, color, type, width = 10) {
+  const dest = landmarks.length;
+  landmarks.push([name, x, 5.3, z, x - 1.7, z + 15.5, "shop"]);
+  return { name, dest, color, type, width };
+}
+const shopSites = [
+  {
+    name: "8 号楼北侧",
+    entries: [
+      shopFront("奶茶店", -87, -190, "#ad5069", "茶饮"),
+      shopFront("7-Eleven", -77, -190, "#086e57", "便利店"),
+      shopFront("小吃店", -67, -190, "#b54b25", "小吃"),
+      shopFront("水果店", -57, -190, "#477b31", "鲜果"),
+      shopFront("卤味店", -47, -190, "#9b3632", "熟食"),
+      shopFront("教育超市", -37, -190, "#225d93", "日用百货"),
+      shopFront("水果捞", -27, -190, "#bc6142", "甜品"),
+    ],
+  },
+  { name: "14 号楼", entries: [shopFront("教育超市", 40, -190, "#225d93", "日用百货", 23)] },
+  {
+    name: "一餐",
+    entries: [
+      { name: "1956 茶餐厅", dest: 20, type: "一楼档口" },
+      { name: "五味盖饭", dest: 20, type: "一楼档口" },
+      { name: "面食", dest: 20, type: "一楼档口" },
+    ],
+  },
+  {
+    name: "三餐",
+    entries: [
+      { name: "水果店", dest: 21, type: "三餐门口" },
+      { name: "饮料站", dest: 21, type: "二楼美食城" },
+    ],
+  },
+  { name: "图书馆", entries: [{ name: "芸香咖啡", dest: 2, type: "六楼" }] },
+  {
+    name: "七教",
+    entries: [
+      { name: "云怡阁休闲吧", dest: 10, type: "南楼三层 · 饮品小吃" },
+      { name: "杭电图文工作室", dest: 10, type: "打印复印" },
+    ],
+  },
+  { name: "学生活动中心", entries: [{ name: "杭电图文工作室", dest: 8, type: "学活 · 打印复印" }] },
+  { name: "教学区", entries: [shopFront("师生驿站", -107, -23, "#156f74", "教超 · 位置示意", 22)] },
+];
+// The coffee listing is near the 8th dormitory supermarket, not a verified unit number.
+const street = shopSites[0];
+const market = street.entries.find((e) => e.name === "教育超市");
+street.entries.push({ name: "瑞幸咖啡", dest: market.dest, type: "教超附近（示意）", nearby: true });
+for (const site of shopSites) {
+  const mid = site.entries[Math.floor((site.entries.length - 1) / 2)];
+  site.pin = landmarks[mid.dest];
+  site.letter = String.fromCharCode(65 + shopSites.indexOf(site));
+  site.entries.forEach((entry) => shops.push({ ...entry, site }));
+}
+const otherShops = [
+  { area: "生活区", names: ["文小二快餐（两家）", "1956 西点房", "打印店", "眼镜店"] },
+  { area: "校内", names: ["理发店", "花房咖啡", "杭电文创", "手机电脑维修", "药店"] },
+];
+
 const T = THREE,
   V = T.Vector3,
   PI = Math.PI,
@@ -631,6 +695,9 @@ function bed(x, z, w, d) {
       pick(["#ef4378", "#ff889b", "#ffca46", "#fffbd5"]),
     );
 }
+function shopClearance(x, z) {
+  return (z < -167 && x > -100 && x < 58) || (x < -90 && x > -125 && z > -32 && z < 1);
+}
 function gardens() {
   for (let side of [-1, 1]) {
     for (let i = 0; i < 7; i++) {
@@ -693,6 +760,7 @@ function gardens() {
       Math.abs(z - 74) < 5
     )
       continue;
+    if (shopClearance(x, z)) continue;
     if (diningHalls.some(([, u, , v]) => Math.abs(x - u) < 18 && z > v && z < v + 30)) continue;
     if (
       landmarks.some(
@@ -736,7 +804,12 @@ function landscaping() {
   for (let i = 0; i < 145; i++) {
     let a = (i * tau) / 145,
       r = 184 + rand() * 30;
-    if (Math.abs(Math.cos(a)) < 0.15 || (Math.cos(a) * r > 100 && Math.sin(a) * r < -130)) continue;
+    if (
+      shopClearance(Math.cos(a) * r, Math.sin(a) * r) ||
+      Math.abs(Math.cos(a)) < 0.15 ||
+      (Math.cos(a) * r > 100 && Math.sin(a) * r < -130)
+    )
+      continue;
     tree(Math.cos(a) * r, Math.sin(a) * r, 10 + rand() * 8, false, true);
   }
 }
@@ -800,9 +873,11 @@ function ground() {
     for (let i of [-3, -2, -1, 1, 2, 3]) {
       const x = i * 40,
         z = -137 - j * 24;
+      if (j === 2 && [-80, -40, 40].includes(x)) continue;
       if (!diningHalls.some(([, u, , v]) => x === u && (z === v || z === v + 24))) school(x, z, 31, 11, 6, 1);
     }
   for (const hall of diningHalls) diningHall(hall);
+  buildShops();
   for (const x of [-80, 80]) {
     surface(x, -115, 10, 21, white, 0.048);
     for (let i = -4; i <= 4; i++) box(x + i * 1.15, 0.087, -105, 0.51, 0.016, 9, white);

@@ -783,6 +783,7 @@ function campusDetails() {
   entrance();
   square();
   buildingDetails();
+  shopPlaques();
   shore();
   campusLighting();
   accentLights();
@@ -1017,5 +1018,139 @@ function diningHall([name, x, , z, , , , number, levels]) {
     obstacle(u, v, 3.45, 1.9, false, 3.31);
     bed(x + 6 * s, f + 4.6, 3, 1.4);
     tree(x + 14 * s, f + 8, 7, s > 0);
+  }
+}
+
+// Window displays are painted onto one texture per shop instead of hundreds of meshes.
+function shopDisplay(shop) {
+  const fruit = shop.name.includes("水果"),
+    market = shop.width > 10 || shop.name.includes("超市") || shop.name === "7-Eleven";
+  return canvasTex(768, 256, (g, w, h) => {
+    const bg = g.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, "#173a54");
+    bg.addColorStop(1, "#557781");
+    g.fillStyle = bg;
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5; i++) {
+      g.fillStyle = "#ffe89f";
+      g.fillRect(45 + 148 * i, 9, 85, 5);
+    }
+    const colours = fruit
+      ? ["#fdc252", "#db5841", "#bfd467", "#8daa57"]
+      : ["#e09e69", "#f2d490", "#67b1be", "#f47a67", "#add199"];
+    for (let s of [0, 1]) {
+      const u = 14 + s * 505;
+      for (let j = 0; j < (market ? 4 : 2); j++) {
+        const v = 205 - j * 43;
+        g.fillStyle = "#e2b37f";
+        g.fillRect(u, v, 234, 6);
+        for (let k = 0; k < 12; k++) {
+          const x = u + k * 19.5 + 10;
+          g.fillStyle = colours[(k * 3 + j * 7 + s) % 5];
+          if (fruit) {
+            g.beginPath();
+            g.arc(x, v - 11, 10, 0, tau);
+            g.fill();
+          } else {
+            g.fillRect(x - 7, v - 28, 14, 27);
+            g.fillStyle = "#fff7d8";
+            g.fillRect(x - 7, v - 20, 14, 7);
+          }
+        }
+      }
+      if (!market) {
+        g.fillStyle = "#f6ead2";
+        g.fillRect(u + 4, 41, 219, 62);
+        g.textAlign = "center";
+        g.fillStyle = shop.color;
+        g.font = "bold 28px sans-serif";
+        g.fillText(shop.type, u + 114, 82, 200);
+      }
+    }
+    for (let x = 0; x < w; x += 128) {
+      g.fillStyle = "#c5e9ff22";
+      g.beginPath();
+      g.moveTo(x, 0);
+      g.lineTo(x + 109, 0);
+      g.lineTo(x, 178);
+      g.fill();
+      g.fillStyle = "#a9bfcb";
+      g.fillRect(x, 0, 5, h);
+    }
+    g.fillStyle = "#ffe4b4";
+    g.fillRect(266, 104, 236, 9);
+  });
+}
+function buildShops() {
+  surface(-56, -179, 78, 9, "#fff4de", 0.044);
+  surface(40, -179, 29, 9, "#fff4de", 0.044);
+  surface(-99, -11, 33, 13, white, 0.049);
+  surface(-85, -12, 12, 7, white, 0.052);
+  for (const entry of shops) {
+    if (!entry.width) continue;
+    const [, x, , z] = landmarks[entry.dest],
+      f = z + 4,
+      w = entry.width;
+    obstacle(x, z, w, 8.2, true, 5.85);
+    box(x, 2.74, z, w - 0.02, 5.48, 8, "#f4e0c2");
+    box(x, 5.49, z, w, 0.3, 8.9, white);
+    box(x, 5.69, z, w - 0.41, 0.16, 7.85, "#586979");
+    box(x, 5.97, z - 1.5, 3.9, 0.58, 2.6, stone);
+    const glass = new T.MeshBasicMaterial({ map: shopDisplay(entry) });
+    const bays = w > 15 ? 3 : 1;
+    for (let k = 0; k < bays; k++) {
+      const u = x + ((k - (bays - 1) / 2) * w) / bays;
+      decorPlane(u, 1.86, f + 0.03, w / bays - 0.53, 3.4, glass);
+      for (const s of [-1, 1]) {
+        box(u + 0.13 * s, 1.52, f + 0.14, 0.055, 0.68, 0.09, "#ffd996");
+        box(u + (s * (w / bays - 0.41)) / 2, 1.89, f + 0.08, 0.34, 3.78, 0.39, white);
+      }
+    }
+    box(x, 4.46, f + 0.2, w - 0.28, 1.58, 0.36, entry.color);
+    facadeSign(x, 4.47, f + 0.403, Math.min(9.68, w - 0.31), 1.51, entry.name, entry.color);
+    const n = 2 * Math.round(w * 0.73) + 1;
+    for (let i = 0; i < n; i++) {
+      const u = x + ((i - (n - 1) / 2) * (w - 0.2)) / n,
+        fabric = i % 2 ? "#fff3dc" : entry.color;
+      box(u, 3.54, f + 0.91, (w - 0.2) / n, 0.14, 1.94, fabric);
+      box(u, 3.39, f + 1.82, (w - 0.2) / n, 0.3, 0.1, fabric);
+    }
+    for (let s of [-1, 1]) {
+      const u = x + s * (w / 2 - 1.28);
+      cyl(u, 0.43, f + 1.33, 1.02, 0.78, 1.02, "#db9f72");
+      put("crown", u, 1.06, f + 1.33, 1.17, 1.27, 1.17, "#609441");
+      obstacle(u, f + 1.33, 1, 1, false, 1.6);
+    }
+    box(x, 0.11, f + 0.48, w - 0.2, 0.15, 1.1, stone);
+  }
+  for (const x of [-94, -74, -54, -34, -20, 26, 54]) lamp(x, -180);
+  for (const x of [-40, 40]) {
+    // Dormitory number facing the shops across the lane.
+    const tex = canvasTex(384, 116, (g, w, h) => {
+      g.fillStyle = "#1a5377";
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = "#fff";
+      g.textAlign = "center";
+      g.font = "bold 74px sans-serif";
+      g.fillText(x < 0 ? "8 号楼" : "14 号楼", 192, 85);
+    });
+    decorPlane(x, 4.6, -166.72, 4.9, 1.47, new T.MeshBasicMaterial({ map: tex }), PI);
+  }
+}
+function shopPlaques() {
+  // Directory plaques are placed on the host building, including for upper-floor shops.
+  for (const site of shopSites) {
+    if (site.entries[0].width) continue;
+    const [, x, , z] = site.pin;
+    const host = blocks.find((b) => b.x === x && b.z === z);
+    const face = host ? z + host.d / 2 + (site.pin[6] === "food" ? 4.05 : 1.1) : -59.1;
+    const u = x + (x === 0 ? 10 : x === 105 ? 8 : -9);
+    const names = site.entries.map((e) => e.name);
+    const dining = site.pin[6] === "food";
+    const y = dining ? 5.52 : 2.24;
+    if (dining) for (const side of [-1, 1]) box(u + side * 2.7, 4, face, 0.11, 1.62, 0.11, ink);
+    box(u, y, face, 6.5, 2.17, 0.15, "#fdf4df");
+    facadeSign(u, y + 0.39, face + 0.09, 6.26, 0.97, site.name + " · 店铺", "#674090");
+    facadeSign(u, y - 0.56, face + 0.09, 6.26, 0.88, names.join("  /  "), "#fff7e8", "#473655");
   }
 }

@@ -2,7 +2,7 @@
 
 [在线逛校园](https://uuqq-ppoo.github.io/hdu-life-simulator/)　·　[下载项目 ZIP](https://github.com/uuqq-ppoo/hdu-life-simulator/archive/refs/heads/main.zip)
 
-为「回访母校」活动制作的 3D 校园。打开网页就从南大门出发。沿开花的林荫道走到问鼎广场，看看图书馆的弧形立面，或去月雅湖边找一找水中的倒影。用地图可以直达 23 个地点，切到俯瞰模式还能看到校园全景。
+为「回访母校」活动制作的 3D 校园。打开网页就从南大门出发。沿开花的林荫道走到问鼎广场，看看图书馆的弧形立面，或去月雅湖边找一找水中的倒影。用地图可以直达 32 个地点，切到俯瞰模式还能看到校园全景。
 
 ## 怎么逛
 
@@ -26,6 +26,19 @@
 
 - 教学楼按杭电发布的[教学区指南](https://m.thepaper.cn/baijiahao_14362504)标了 11 栋，编号从四教跳到六教。
 - 生活区按杭电发布的[生活区指南](https://m.thepaper.cn/newsDetail_forward_4079334)把 7 个餐厅标在 3 栋楼上。一餐楼上是清真餐厅，三餐楼上是美食城和教职工餐厅，五餐楼上是六餐。楼层为指南发布时的情况，游戏只开放室外。
+
+## 找校内店铺
+
+按 M 打开「地标」，切到「店铺」。可以点地图字母查看这一带的店，也可以搜「教超」「711」「打印」「咖啡」。点店名到店面或楼前，点「全部」取消筛选。
+
+地图按楼宇和街区合并标记，一间楼内的店与所在楼共用落点。店名、类型及楼层取自不同年份的公开资料，不能据此判断当前营业状态。模型仅示意方位，师生驿站的位置为示意，瑞幸仅定位到生活区教超附近。未查到铺位的商家单列在目录下方。校外商业街和快递点不在本图范围内。
+
+| 位置 | 参考资料 |
+| --- | --- |
+| 8 号楼北侧、14 号楼 | [生活区指南](https://www.sohu.com/a/802470379_121118945)、[杭电寒假安排](https://www.thepaper.cn/newsDetail_forward_5519935)、[高德生活区店](https://www.amap.com/place/B0FFKCIXUE)、[教超周边地图](https://mapcarta.com/zh/N5614801304)（© OpenStreetMap 贡献者） |
+| 一餐、三餐 | [一餐改造公告](https://www.hdu.edu.cn/news/2024/0906/c7574a270121/page.htm)、[杭电新生攻略](https://m.thepaper.cn/newsDetail_forward_8970409) |
+| 图书馆、七教、学活和教学区教超 | [杭电校报](https://www.hdu.edu.cn/news/d04bwfk_8537/list.psp)、[教学区指南](https://www.sohu.com/a/802805552_121118945)、[校内服务安排](https://www.sohu.com/a/447623822_467438) |
+| 其他店铺和服务 | [2025 年杭电介绍](https://www.eol.cn/zhejiang/zhejiang_news/202506/t20250605_2672854.shtml)、[文小二工作室新生答疑](https://www.scribd.com/document/989961864/23%E7%BA%A7%E6%96%B0%E7%94%9F%E7%AD%94%E7%96%91) |
 
 ## 在教室使用
 

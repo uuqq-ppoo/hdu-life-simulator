@@ -23,6 +23,7 @@ const paths = {
   map: "M2 6l6-3 8 3 6-3v15l-6 3-8-3-6 3z M8 3v15m8-12v15",
   fly: "M3 10 21 3l-7 18-3-8zM11 13 21 3",
   mouse: "M5 10a7 7 0 1 1 14 0v5a7 7 0 1 1-14 0v-5M12 6v4",
+  shop: "M4 10v11h16V10M2 10l3-7h14l3 7q-2 5-5 0-2 5-5 0-2 5-5 0-3 5-5 0m7 11v-6h6v6",
   food: "M4 3v6q0 3 3 3t3-3V3M7 3v18M19 21V3c-4 2-5 7-5 11h5",
   home: "M2 11l10-8 10 8M5 9v12h14V9m-9 12v-7h4v7",
   gate: "M2 20h20M4 20V8h16v12M2 8l2-4h16l2 4M9 20v-5a3 3 0 0 1 6 0v5",
@@ -401,7 +402,12 @@ function jump(i) {
         : Math.min(third ? 0.196 : 0.52, Math.atan2(y * 0.54 - eyeHeight, Math.hypot(x - u, z - v)));
     // Aim at the door, leaving space for the avatar on the left.
     const entrance = landmarks[i][7];
-    const direction = entrance ? Math.atan2(x - u - (third ? 2.65 : 0), v - z - 7) : Math.atan2(x - u, v - z);
+    const direction =
+      landmarks[i][6] === "shop"
+        ? Math.atan2(x - u - (third ? 1.65 : 0), v - z - 4)
+        : entrance
+          ? Math.atan2(x - u - (third ? 2.65 : 0), v - z - 7)
+          : Math.atan2(x - u, v - z);
     glide(new V(u, eyeHeight, v), direction, angle, 1.25, 35);
     fov = 62;
   }
@@ -603,8 +609,10 @@ const placeGroups = [
   { name: "校园", color: "#326bd8" },
   { name: "教学楼", color: "#08776f" },
   { name: "食堂", color: "#bc5421" },
+  { name: "店铺", color: "#7644a3" },
 ];
 function groupOf(place) {
+  if (place[6] === "shop") return 3;
   return place[6] === "food" ? 2 : place[7] ? 1 : 0;
 }
 const markers = [];
@@ -653,7 +661,7 @@ function updateLabels() {
       !obscured(v, dist) &&
       (air || !landmarks[i][7] || Math.hypot(point.x - landmarks[i][4], point.z - landmarks[i][5]) > 6) &&
       !(i === 2 && !air && point.z > 15 && Math.abs(point.x) < 8) &&
-      dist < (air ? 335 : landmarks[i][7] ? 96 : 130) &&
+      dist < (landmarks[i][6] === "shop" ? (air ? 175 : 45) : air ? 335 : landmarks[i][7] ? 96 : 130) &&
       x > 85 &&
       x < innerWidth - 85 &&
       y > 122 &&
@@ -705,7 +713,7 @@ $("#shot").onclick = () => {
   });
 };
 
-function drawPlan(c, full = false, category = 0) {
+function drawPlan(c, full = false, category = 0, matching = null) {
   const g = c.getContext("2d"),
     w = c.width,
     h = c.height;
@@ -760,6 +768,7 @@ function drawPlan(c, full = false, category = 0) {
   landmarks.forEach((place, i) => {
     const [, x, , z, , , , num] = place,
       group = groupOf(place);
+    if (full && (group === 3 || category === 3)) return;
     const active = full && group === category;
     const r = active ? 10 : full ? 4.9 : 3;
     oval(x, z, r + 1.5, r + 1.5, "#fff");
@@ -771,6 +780,19 @@ function drawPlan(c, full = false, category = 0) {
       g.fillText(num || i + 1, x, z + 4);
     }
   });
+  if (full && category === 3) {
+    for (const site of shopSites) {
+      const [, x, , z] = site.pin;
+      const active = matching.has(site);
+      oval(x, z, 15, 15, "#fff");
+      oval(x, z, 13, 13, active ? placeGroups[3].color : "#928caa");
+      g.textAlign = "center";
+      g.font = "bold 16px Arial";
+      g.fillStyle = "#fff";
+      g.fillText(site.letter, x, z + 5.7);
+    }
+    return;
+  }
   g.translate(point.x, point.z);
   g.rotate(yaw);
   oval(0, 0, 14, 14, "#1869ed33");
@@ -806,6 +828,61 @@ function miniMap() {
   $("#north svg").style.transform = "rotate(" + -yaw + "rad)";
   if (innerWidth > 730 && innerHeight > 560 && !matchMedia("(pointer:coarse)").matches) drawPlan($("#map"));
 }
+
+// The map uses one letter per building or row so neighbouring shop pins never overlap.
+function shopDirectory(c, list, search, filter) {
+  const normalize = (s) => s.toLowerCase().replace(/[\s-]/g, "");
+  const word = normalize(search.value);
+  const match = (...parts) => normalize(parts.join(" ")).includes(word);
+  const shown = shops.filter((s) => {
+    const aliases =
+      s.name === "7-Eleven"
+        ? "711 便利店"
+        : s.name === "师生驿站" || s.name === "教育超市"
+          ? "教超 教育超市 超市"
+          : "";
+    const zone = s.site.pin[3] < -105 ? "生活区" : "教学区";
+    return (!filter || s.site === filter) && match(s.name, s.nearby ? "" : s.type, s.site.name, aliases, zone);
+  });
+  const others = filter
+    ? []
+    : otherShops.flatMap(({ area, names }) => names.filter((n) => match(n, area)).map((n) => ({ area, n })));
+  const sites = new Set(shown.map((s) => s.site));
+  drawPlan(c, true, 3, sites);
+  list.innerHTML =
+    shown
+      .map(
+        ({ name, site, type, dest }) =>
+          `<button data-place="${dest}"><b>${site.letter}</b><span>${name}<small>${site.name} · ${type}</small></span></button>`,
+      )
+      .join("") +
+    (others.length
+      ? `<div class="unlocated"><strong>具体铺位待核实</strong>${otherShops
+          .map(({ area }) => {
+            const names = others.filter((s) => s.area === area).map((s) => s.n);
+            return names.length ? `<p><b>${area}</b>${names.join("、")}</p>` : "";
+          })
+          .join("")}</div>`
+      : "");
+  if (!shown.length && !others.length)
+    list.innerHTML = '<div class="noShops">没找到这家店，试试「咖啡」或「打印」</div>';
+  $("#matchCount").textContent =
+    shown.length + " 条可前往" + (others.length ? " · " + others.length + " 条位置待核实" : "");
+  list.scrollTop = 0;
+  list.querySelectorAll("button").forEach(
+    (el, i) =>
+      (el.onclick = () => {
+        const s = shown[i];
+        jump(s.dest);
+        toast(
+          s.nearby
+            ? "瑞幸咖啡 · 仅定位到教超附近"
+            : s.name + " · " + s.site.name + (s.width ? "" : " " + s.type),
+        );
+      }),
+  );
+}
+
 function openMap() {
   if (!ready) return;
   modal(
@@ -816,17 +893,50 @@ function openMap() {
       <div class="filters" role="group" aria-label="地点分类">${placeGroups
         .map(({ name, color }, i) => `<button data-group="${i}" style="--pin:${color}">${name}</button>`)
         .join("")}</div>
-      <div class="list"></div>
+      <div class="shopTools" hidden>
+        <input id="shopQuery" type="search" aria-label="搜索店铺或地点" placeholder="搜店名、品类或地点，如咖啡、七教" autocomplete="off" />
+        <button id="allShops">全部</button>
+      </div>
+      <div id="matchCount" role="status" hidden></div><div class="list"></div>
     </div>
     </div><small id="mapNote"></small>`,
   );
   const c = $("#plan"),
     list = panel.querySelector(".list");
   const buttons = panel.querySelectorAll("[data-group]");
+  const tools = panel.querySelector(".shopTools"),
+    search = $("#shopQuery");
+  let current = 0,
+    filter = null;
+  function refreshShops() {
+    if (!filter) search.placeholder = "搜店名、品类或地点，如咖啡、七教";
+    shopDirectory(c, list, search, filter);
+    $("#mapNote").textContent = "点字母筛选，点店名到附近 · 根据往年资料整理，营业情况以现场为准";
+    $("#allShops").disabled = !filter && !search.value;
+  }
+  search.oninput = () => {
+    filter = null;
+    refreshShops();
+  };
+  $("#allShops").onclick = () => {
+    filter = null;
+    search.value = "";
+    refreshShops();
+  };
   function select(group) {
+    current = group;
+    tools.hidden = group !== 3;
+    $("#matchCount").hidden = tools.hidden;
+    list.classList.toggle("shops", group === 3);
     buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === group)));
     list.style.setProperty("--pin", placeGroups[group].color);
     list.classList.toggle("dining", group === 2);
+    if (group === 3) {
+      filter = null;
+      search.value = "";
+      refreshShops();
+      return;
+    }
     const ids = landmarks.map((_, i) => i).filter((i) => groupOf(landmarks[i]) === group);
     if (group) ids.sort((a, b) => landmarks[a][7] - landmarks[b][7]);
     list.innerHTML = ids
@@ -849,7 +959,20 @@ function openMap() {
     const r = c.getBoundingClientRect(),
       x = ((e.clientX - r.left) * 350) / r.width - 175,
       z = ((e.clientY - r.top) * 404) / r.height - 210;
-    const nearest = landmarks.map((l, i) => [Math.hypot(l[1] - x, l[3] - z), i]).sort((a, b) => a[0] - b[0])[0];
+    if (current === 3) {
+      const site = shopSites.find((s) => Math.hypot(s.pin[1] - x, s.pin[3] - z) < 18);
+      if (site) {
+        filter = filter === site ? null : site;
+        search.value = "";
+        search.placeholder = filter ? site.letter + " · " + site.name : "搜店名、品类或地点，如咖啡、七教";
+        refreshShops();
+      }
+      return;
+    }
+    const nearest = landmarks
+      .map((l, i) => [Math.hypot(l[1] - x, l[3] - z), i])
+      .filter(([, i]) => groupOf(landmarks[i]) !== 3)
+      .sort((a, b) => a[0] - b[0])[0];
     if (nearest[0] < 23) jump(nearest[1]);
     else {
       panel.close();
