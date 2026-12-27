@@ -751,66 +751,292 @@ function ground() {
     );
   }
 }
+// Student shapes use stacked elliptical cross sections, with a taper at the cuffs and shoulders.
+function profile(rows, n = 12) {
+  const pos = [],
+    index = [];
+  rows.forEach(([y, r], j) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i * tau) / n;
+      pos.push(r * Math.sin(a), y, r * Math.cos(a));
+      if (j) {
+        const k = (j - 1) * n + i,
+          l = (j - 1) * n + ((i + 1) % n);
+        index.push(k, l, k + n, l, l + n, k + n);
+      }
+    }
+  });
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+geo.round = profile(
+  [
+    [-0.5, 0],
+    [-0.49, 0.31],
+    [-0.4, 0.46],
+    [-0.22, 0.5],
+    [0.3, 0.5],
+    [0.45, 0.42],
+    [0.5, 0.25],
+    [0.5, 0],
+  ],
+  10,
+);
+geo.coat = profile([
+  [-0.5, 0],
+  [-0.5, 0.39],
+  [-0.4, 0.49],
+  [0.28, 0.5],
+  [0.39, 0.46],
+  [0.5, 0.24],
+  [0.5, 0],
+]);
+geo.ball = new T.SphereGeometry(0.5, 12, 9);
+geo.rim = new T.TorusGeometry(0.445, 0.055, 5, 16);
+geo.sole = profile(
+  [
+    [-0.5, 0],
+    [-0.48, 0.44],
+    [-0.31, 0.5],
+    [0.21, 0.49],
+    [0.45, 0.39],
+    [0.5, 0],
+  ],
+  10,
+);
+geo.distant = new T.SphereGeometry(0.5, 6, 4);
+geo.shadow = new T.PlaneGeometry(1, 1).rotateX(-PI / 2);
+const students = [],
+  crowds = [];
+let player;
+function student(i) {
+  const hero = i === -1,
+    variant = hero ? 0 : i === 26 ? 1 : i === 27 ? 2 : i % 8;
+  const [coat, sleeve, pants, bag, hair, style] = [
+    ["#2361d4", "#fff9e5", "#344769", "#f4b450", "#302637", "cap"],
+    ["#ed9439", "#ffad48", "#37556f", "#25727b", "#452e29", "ponytail"],
+    ["#286bbb", "#e6f0fc", "#303657", "#efd296", "#292338", "fringe"],
+    ["#a85360", "#ffedde", "#486890", "#313956", "#402f35", "bob"],
+    ["#f9ecda", "#faf1dc", "#4f7193", "#e38944", "#2f272f", "glasses"],
+    ["#659780", "#639e82", "#343b51", "#5a4041", "#6b4237", "bun"],
+    ["#9a91d9", "#b3abef", "#453e59", "#fce1ab", "#393346", "ponytail"],
+    ["#29354e", "#374763", "#ac9274", "#697e92", "#482c27", "cap"],
+  ][variant];
+  const skin = ["#ffcfac", "#f9ba92", "#ffd3b4", "#ffca9b"][variant % 4],
+    dark = "#28243a",
+    cream = "#fff8ec";
+  const group = (parent, x = 0, y = 0, z = 0) => {
+    const m = new T.Group();
+    m.position.set(x, y, z);
+    if (parent) parent.add(m);
+    return m;
+  };
+  const g = group(),
+    pelvis = group(g, 0, 0.765),
+    upper = group(pelvis),
+    face = group(upper, 0, 0.82, 0.012);
+  const nodes = [],
+    legs = [],
+    arms = [];
+  function part(parent, kind, c, x, y, z, w, h, d, detail = false) {
+    const m = new T.Object3D();
+    parent.add(m);
+    m.position.set(x, y, z);
+    m.scale.set(w, h, d);
+    m.kind = kind;
+    m.tint = col(c);
+    m.detail = detail;
+    nodes.push(m);
+    return m;
+  }
+  const oval = (...args) => part(args[0], "ball", ...args.slice(1));
+  const stripe = (...args) => part(args[0], "b", ...args.slice(1));
+  const shadow = part(g, "shadow", "#ffffff", 0, 0.074, 0, 1.38, 0.8, 0.95);
+  part(upper, "coat", coat, 0, 0.3, 0, 0.55, 0.61, 0.36);
+  part(upper, "round", pants, 0, 0.004, 0, 0.455, 0.18, 0.316);
+  part(upper, "sole", coat, 0, 0.046, 0, 0.51, 0.093, 0.35);
+  part(upper, "c", cream, 0, 0.04, 0, 0.516, 0.016, 0.354, true);
+  part(upper, "c", skin, 0, 0.62, 0, 0.174, 0.19, 0.176);
+  part(upper, "round", cream, 0, 0.57, 0, 0.294, 0.085, 0.254);
+  stripe(upper, cream, 0, 0.292, 0.18, 0.016, 0.454, 0.012, true);
+  for (const s of [-1, 1]) {
+    const strap = stripe(upper, bag, s * 0.166, 0.336, 0.133, 0.062, 0.465, 0.044);
+    strap.rotation.z = -s * 0.07;
+    stripe(upper, dark, s * 0.166, 0.28, 0.16, 0.062, 0.033, 0.018, true);
+    oval(upper, bag, s * 0.156, 0.537, 0.021, 0.079, 0.084, 0.305);
+    const hip = group(pelvis, 0.122 * s, -0.003),
+      knee = group(hip, 0, -0.322),
+      ankle = group(knee, 0, -0.323);
+    legs.push({ hip, knee, ankle, s });
+    part(hip, "round", pants, 0, -0.146, 0, 0.219, 0.413, 0.246);
+    part(knee, "coat", pants, 0, -0.117, -0.005, 0.193, 0.341, 0.207);
+    part(knee, "sole", pants, 0, -0.244, -0.005, 0.181, 0.063, 0.196);
+    part(ankle, "c", cream, 0, 0.046, 0, 0.142, 0.114, 0.152);
+    part(ankle, "sole", cream, 0, -0.081, 0.048, 0.205, 0.075, 0.335);
+    part(ankle, "round", coat, 0, -0.037, 0.046, 0.197, 0.123, 0.302);
+    oval(ankle, cream, 0, -0.048, 0.147, 0.19, 0.095, 0.146);
+    for (let j = 0; j < 2; j++) stripe(ankle, cream, 0, 0.021, 0.063 + j * 0.04, 0.107, 0.014, 0.018, true);
+    const shoulder = group(upper, 0.265 * s, 0.473, 0),
+      elbow = group(shoulder, 0, -0.258, 0);
+    shoulder.rotation.z = s * 0.125;
+    arms.push({ shoulder, elbow, s });
+    part(shoulder, "round", sleeve, 0, -0.097, 0, 0.187, 0.35, 0.207);
+    part(elbow, "round", sleeve, 0, -0.089, 0, 0.153, 0.287, 0.172);
+    part(elbow, "c", coat, 0, -0.199, 0, 0.156, 0.07, 0.166);
+    part(elbow, "c", cream, 0, -0.201, 0, 0.161, 0.018, 0.172, true);
+    oval(elbow, skin, 0, -0.275, 0.006, 0.129, 0.174, 0.149);
+    oval(elbow, skin, -s * 0.052, -0.259, 0.047, 0.054, 0.08, 0.061, true);
+  }
+  // Backpack with a carry handle, two straps, patch, zipper and a hanging tag.
+  const pack = group(upper, 0, 0.293, -0.205);
+  part(pack, "rim", dark, 0, 0.229, 0, 0.135, 0.12, 0.19);
+  part(pack, "round", hero ? "#b96527" : bag, 0, 0, -0.015, 0.456, 0.51, 0.244);
+  part(pack, "round", bag, 0, 0.002, -0.067, 0.442, 0.49, 0.212);
+  part(pack, "round", hero ? "#ffcf69" : bag, 0, -0.081, -0.151, 0.366, 0.212, 0.136);
+  stripe(pack, dark, 0, -0.034, -0.219, 0.251, 0.013, 0.008, true);
+  stripe(pack, cream, 0.092, -0.061, -0.228, 0.017, 0.058, 0.015, true).rotation.z = 0.16;
+  stripe(pack, cream, 0, 0.095, -0.174, 0.183, 0.084, 0.022);
+  if (hero) {
+    for (const x of [0.073, 0.042, 0.015, -0.042])
+      stripe(pack, coat, x, 0.095, -0.189, 0.01, 0.049, 0.004, true);
+    stripe(pack, coat, 0.057, 0.095, -0.189, 0.035, 0.009, 0.006, true);
+    for (const y of [0.074, 0.116]) stripe(pack, coat, 0, y, -0.19, 0.031, 0.008, 0.005, true);
+    stripe(pack, coat, -0.015, 0.095, -0.19, 0.009, 0.038, 0.005, true);
+    stripe(pack, coat, -0.072, 0.095, -0.19, 0.009, 0.049, 0.005, true);
+    stripe(pack, coat, -0.057, 0.074, -0.19, 0.03, 0.009, 0.005, true);
+    stripe(pack, dark, -0.165, -0.126, -0.186, 0.015, 0.069, 0.013, true);
+    oval(pack, "#eb5c41", -0.166, -0.157, -0.186, 0.062, 0.066, 0.049);
+    part(pack, "c", "#5fa0c1", 0.219, -0.063, -0.042, 0.081, 0.212, 0.081);
+    part(pack, "c", cream, 0.219, 0.05, -0.042, 0.067, 0.043, 0.067);
+  }
+  // The face points along local +Z. Eyes and lids belong to the head joint.
+  oval(face, skin, 0, 0, 0, 0.503, 0.505, 0.467);
+  oval(face, hair, 0, 0.083, -0.044, 0.561, 0.472, 0.505);
+  oval(face, hair, 0, 0.016, -0.109, 0.526, 0.43, 0.383);
+  const eyes = [];
+  for (const s of [-1, 1]) {
+    oval(face, skin, s * 0.239, -0.025, 0, 0.095, 0.118, 0.085);
+    oval(face, hair, s * 0.216, 0.085, 0.07, 0.094, 0.229, 0.165).rotation.z = s * -0.14;
+    const eye = group(face, s * 0.093, -0.014, 0.214);
+    eye.rotation.y = s * 0.33;
+    eyes.push(eye);
+    oval(eye, dark, 0, 0, 0, 0.041, 0.066, 0.024);
+    oval(eye, "white", -0.006, 0.014, 0.013, 0.012, 0.014, 0.006, true);
+    oval(face, hair, s * 0.09, 0.047, 0.212, 0.064, 0.012, 0.012, true).rotation.z = -s * 0.08;
+    oval(face, "#f59183", s * 0.135, -0.063, 0.188, 0.061, 0.022, 0.017, true).rotation.y = s * 0.58;
+    if (style === "glasses" || variant === 2)
+      part(face, "rim", dark, 0.092 * s, -0.012, 0.24, 0.143, 0.139, 0.12);
+  }
+  if (style === "glasses" || variant === 2) stripe(face, dark, 0, -0.002, 0.243, 0.057, 0.011, 0.021);
+  for (let j = -2; j <= 2; j++)
+    oval(face, "#a14c40", j * 0.014, -0.098 + j * j * 0.0025, 0.216, 0.021, 0.011, 0.011, true);
+  for (let j = -2; j <= 2; j++) {
+    const x = 0.079 * j;
+    oval(
+      face,
+      hair,
+      x,
+      0.147 + 0.015 * Math.sin(j * 4 + i),
+      0.179 - x * x * 1.64,
+      0.135,
+      0.15 + 0.03 * Math.cos(j * 2 + i),
+      0.127,
+    ).rotation.z = -0.44 + j * 0.16;
+  }
+  if (style === "cap") {
+    part(face, "coat", coat, 0, 0.218, -0.005, 0.601, 0.229, 0.565);
+    part(face, "sole", coat, 0, 0.131, 0.216, 0.521, 0.039, 0.344).rotation.x = 0.082;
+    oval(face, cream, 0, 0.332, 0, 0.064, 0.033, 0.064);
+    for (const s of [-1, 1]) stripe(face, cream, s * 0.031, 0.22, 0.276, 0.021, 0.09, 0.016);
+    stripe(face, cream, 0, 0.22, 0.278, 0.069, 0.018, 0.015);
+    stripe(face, cream, 0, 0.151, -0.282, 0.163, 0.036, 0.023);
+  } else if (style === "ponytail" || style === "bun") {
+    oval(face, coat, 0, 0.152, -0.25, 0.17, 0.14, 0.13);
+    oval(face, hair, 0, 0.17, -0.34, 0.226, 0.23, 0.209);
+    if (style === "ponytail") oval(face, hair, 0, 0.015, -0.405, 0.2, 0.39, 0.17).rotation.x = 0.32;
+  } else if (style === "bob") {
+    for (const s of [-1, 1]) oval(face, hair, s * 0.213, -0.026, -0.041, 0.17, 0.45, 0.328);
+  } else {
+    for (let j = -1; j <= 1; j++) oval(face, hair, 0.1 * j, 0.228, 0.015, 0.21, 0.199, 0.38).rotation.z = -0.48;
+  }
+  const actor = { g, pelvis, upper, face, legs, arms, eyes, shadow, nodes, n: i, step: 0, weight: 0 };
+  g.scale.setScalar(hero ? 1 : [0.93, 0.96, 1.01, 0.92, 0.99, 0.955, 0.97, 1.02][variant]);
+  students.push(actor);
+  return actor;
+}
 function pedestrians() {
+  player = student(-1);
   for (let i = 0; i < 28; i++) {
-    const g = new T.Group(),
-      parts = [];
-    function make(x, y, z, w, h, d, c, sphere = false) {
-      let m = new T.Object3D();
-      m.kind = sphere ? "leaf" : "b";
-      m.tint = col(c);
-      m.position.set(x, y, z);
-      m.scale.set(w, h, d);
-      m.castShadow = false;
-      g.add(m);
-      return m;
-    }
-    const shirt =
-      i === 26
-        ? "#f4b04b"
-        : i === 27
-          ? "#3079da"
-          : pick(["#faf5e6", "#2864ac", "#ea9346", "#fff9f4", "#293851", "#eca3a0"]);
-    make(0, 1.06, 0, 0.51, 0.66, 0.34, shirt);
-    make(0, 1.58, 0, 0.45, 0.49, 0.43, "#f4c5a0", true);
-    make(0, 1.72, -0.025, 0.49, 0.35, 0.48, "#423333", true);
-    make(0, 1.08, -0.22, 0.42, 0.5, 0.19, ink);
-    make(0, 1.02, -0.33, 0.32, 0.18, 0.06, "#4d7395");
-    for (let s of [-1, 1]) {
-      make(0.153 * s, 1.26, 0.157, 0.066, 0.28, 0.06, ink);
-      make(0.09 * s, 1.59, 0.192, 0.033, 0.05, 0.031, "#492e27");
-    }
-    for (let s of [-1, 1]) {
-      const leg = new T.Group(),
-        arm = new T.Group();
-      g.add(leg, arm);
-      leg.position.set(s * 0.137, 0.8, 0);
-      arm.position.set(s * 0.32, 1.29, 0);
-      leg.add(make(0, -0.36, 0, 0.18, 0.72, 0.2, "#40556e"), make(0, -0.71, 0.035, 0.195, 0.14, 0.32, white));
-      arm.add(make(0, -0.25, 0, 0.125, 0.52, 0.18, shirt), make(0, -0.54, 0, 0.12, 0.09, 0.15, "#efbe9a"));
-      parts.push(leg, arm);
-    }
-    const a = i < 16 ? rand() * 15 - 7.5 : rand() * 6 + 5;
-    g.scale.setScalar(i === 27 ? 0.93 : 1);
-    peds.push({ g, parts, a, n: i, t: rand(), speed: 1 + rand() * 0.58 });
+    const p = student(i);
+    p.a = i < 16 ? ((i % 8) - 3.5) * 1.84 : 4.8 + (i % 5) * 1.13;
+    p.t = rand();
+    p.speed = 1.1 + rand() * 0.48;
+    p.step = tau * p.t;
+    peds.push(p);
   }
 }
-// Animate the individual joints but render every pedestrian together in two draw calls.
-const crowds = [];
+// Share a single instance buffer per shape and skip small details at a distance.
 function batchPeople() {
-  for (const kind of ["leaf", "b"]) {
-    const pieces = [];
-    peds.forEach(({ g }) =>
-      g.traverse((m) => {
-        if (m.kind === kind) pieces.push(m);
-      }),
-    );
-    const model = new T.InstancedMesh(geo[kind], lit, pieces.length);
-    pieces.forEach((p, i) => model.setColorAt(i, p.tint));
+  const sizes = new Map([["distant", students.reduce((n, a) => n + a.nodes.length, 0)]]);
+  for (const a of students) for (const m of a.nodes) sizes.set(m.kind, (sizes.get(m.kind) || 0) + 1);
+  for (const [kind, count] of sizes) {
+    const model = new T.InstancedMesh(geo[kind], kind === "shadow" ? shadeMat : lit, count);
     model.frustumCulled = false;
     model.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    model.setColorAt(0, col(0xffffff));
+    model.instanceColor.setUsage(T.DynamicDrawUsage);
     world.add(model);
-    crowds.push({ model, pieces });
+    crowds.push(model);
+  }
+  const byKind = new Map([...sizes.keys()].map((k, i) => [k, crowds[i]]));
+  for (const a of students) for (const m of a.nodes) m.batch = byKind.get(m.kind);
+}
+function pose(a, phase, w, run) {
+  const stride = Math.sin(phase) * w;
+  a.pelvis.position.y = 0.765 - w * 0.037 * Math.sin(phase) ** 2 + run * w * 0.043;
+  a.upper.rotation.set(0.025 + 0.12 * run * w, 0.095 * stride, 0.018 * stride);
+  a.face.rotation.set(
+    -0.04 - 0.1 * run * w + 0.024 * Math.sin(clock * 2 + a.n),
+    -0.09 * stride + 0.12 * Math.sin(clock * 1.1 + a.n),
+    0,
+  );
+  const blink = (clock + a.n * 0.81 + 5) % 4.35;
+  for (const eye of a.eyes) eye.scale.y = blink < 0.135 ? 0.15 + 0.85 * Math.abs(blink / 0.0675 - 1) : 1;
+  for (const { hip, knee, ankle, s } of a.legs) {
+    const swing = Math.max(0, Math.cos(phase) * s);
+    const bend = w * (0.08 + (0.72 + 0.57 * run) * swing * swing);
+    hip.rotation.x = -s * stride * (0.38 + 0.25 * run) - bend * 0.51;
+    knee.rotation.x = bend;
+    ankle.rotation.x = -(hip.rotation.x + bend) * 0.89;
+  }
+  for (const { shoulder, elbow, s } of a.arms) {
+    shoulder.rotation.x = s * stride * (0.36 + 0.28 * run) + 0.07 + 0.34 * run * w;
+    elbow.rotation.x = -0.24 - 0.74 * run * w - 0.1 * stride * s;
+  }
+}
+function drawStudents() {
+  for (const model of crowds) model.count = 0;
+  for (const a of students) {
+    if (!a.g.visible) continue;
+    const d = a.g.position.distanceToSquared(camera.position);
+    if (d > 195 * 195) continue;
+    a.g.updateMatrixWorld();
+    for (const m of a.nodes) {
+      if (m.detail && d > 16 * 16) continue;
+      const far = d > 32 * 32;
+      if (far && m.kind !== "shadow" && m.scale.y < 0.116) continue;
+      const model = far && m.kind !== "shadow" ? crowds[0] : m.batch,
+        i = model.count++;
+      model.setMatrixAt(i, m.matrixWorld);
+      model.setColorAt(i, m.tint);
+    }
+  }
+  for (const m of crowds) {
+    m.instanceMatrix.needsUpdate = true;
+    m.instanceColor.needsUpdate = true;
   }
 }
 function skySetup() {

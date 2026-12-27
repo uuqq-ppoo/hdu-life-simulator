@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#96dcff" />
     <title>杭电漫游 · 杭州电子科技大学下沙校区</title>
     <link rel="icon" href="plane.svg" />
-    <link rel="stylesheet" href="style.css?v=3" />
+    <link rel="stylesheet" href="style.css?v=4" />
   </head>
   <body>
     <canvas id="view" aria-label="下沙校区三维场景，拖动环顾，使用方向键移动"></canvas>
@@ -49,10 +49,13 @@
     <div id="nav">
       <div id="hint">
         <span><kbd>W A S D</kbd> 移动</span><span><i data-icon="mouse"></i> 拖动环顾</span
-        ><span><kbd>Shift</kbd> 加速</span>
+        ><span><kbd>V</kbd> 换视角</span><span><kbd>L</kbd> 自由环顾</span>
       </div>
       <nav class="glass">
-        <button id="walk" class="active" aria-pressed="true"><i data-icon="walk"></i>步行</button>
+        <button id="walk" aria-pressed="false" title="第一人称 (V)"><i data-icon="eye"></i>第一人称</button>
+        <button id="third" class="active" aria-pressed="true" title="第三人称 (V)">
+          <i data-icon="walk"></i>第三人称
+        </button>
         <button id="fly" aria-pressed="false"><i data-icon="fly"></i>俯瞰</button>
         <em></em>
         <button id="dest"><i data-icon="map"></i>地标</button>
@@ -80,7 +83,7 @@
     <dialog id="panel" class="glass" aria-labelledby="heading"></dialog>
     <audio id="music" src="spring.m4a" preload="none" loop></audio>
     <script src="three.min.js"></script>
-    <script src="data.js?v=3"></script>
-    <script src="app.js?v=3"></script>
+    <script src="data.js?v=4"></script>
+    <script src="app.js?v=4"></script>
   </body>
 </html>

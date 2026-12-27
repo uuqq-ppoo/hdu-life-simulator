@@ -211,7 +211,7 @@ nav {
 }
 nav button {
   height: 46px;
-  padding: 0 21px;
+  padding: 0 17px;
   border-radius: 18px;
   letter-spacing: 0.04em;
 }
@@ -656,5 +656,67 @@ dialog:has(.places) {
   }
   header {
     top: 10px;
+  }
+}
+
+@media (max-width: 1050px) {
+  #mini {
+    width: 146px;
+    left: 14px;
+  }
+  nav button {
+    padding: 0 11px;
+  }
+}
+@media (max-width: 895px) {
+  #mini {
+    display: none;
+  }
+}
+@media (max-width: 730px) {
+  nav {
+    width: min(95vw, 440px);
+    justify-content: space-evenly;
+  }
+  nav button {
+    font-size: 12px;
+    letter-spacing: 0;
+    padding: 0 4px;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    height: 53px;
+    border-radius: 15px;
+  }
+  #walk,
+  #third {
+    flex: 1.19;
+  }
+  nav em {
+    margin: 0 1px;
+  }
+}
+@media (max-height: 500px) {
+  #nav {
+    max-width: calc(100vw - 235px);
+  }
+  nav {
+    width: 100%;
+    gap: 1px;
+  }
+  nav button {
+    flex-direction: column;
+    font-size: 12px;
+    padding: 0 4px;
+    gap: 3px;
+    min-width: 48px;
+    flex: 1;
+  }
+  #walk,
+  #third {
+    min-width: 59px;
+  }
+  nav em {
+    display: none;
   }
 }

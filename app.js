@@ -4,6 +4,7 @@ const $ = (s) => document.querySelector(s),
   panel = $("#panel"),
   audio = $("#music");
 const paths = {
+  eye: "M2 12Q12 -2 22 12Q12 26 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
   pin: "M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
   mute: "M3 9h4l5-4v14l-5-4H3zM17 10l5 5m0-5-5 5",
   sound: "M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14",
@@ -44,6 +45,7 @@ function toast(t) {
   toastTimer = setTimeout(() => $("#toast").classList.remove("show"), 2300);
 }
 function modal(title, html) {
+  unlock();
   stopMoving();
   panel.innerHTML =
     '<div class="panelHead"><h2 id="heading">' +
@@ -58,7 +60,7 @@ function modal(title, html) {
 const intro = () =>
   modal(
     "漫游指南",
-    "<h3>在校园里走走</h3><p>拖动画面环顾四周，点地面向前走。电脑用 WASD 或方向键移动，按住 Shift 加速。手机用左下角摇杆移动。</p><h3>换个角度</h3><p>点“俯瞰”升到空中，滚轮或双指缩放。点击地标可以直达，点指南针朝北，小房子带你回南门。</p><h3>分享给同学</h3><p>点击左上方的校区名显示二维码。拍照会保存一张不带按钮的风景图。</p><small>本作品为杭电回访母校活动创作。校园经艺术化建模，建筑比例与道路位置有所调整，仅供游览。</small>",
+    "<h3>在校园里走走</h3><p>拖动画面转动视角，点地面向前走。电脑用 WASD 或方向键移动，按住 Shift 加速。手机用左下角摇杆移动。</p><h3>换个角度</h3><p>点底部按钮或按 V 切换第一、第三人称。第三人称可以绕着自己看，用滚轮或双指调整距离。按 Q、E 左右转，按 L 用鼠标自由环顾，Esc 释放鼠标。点“俯瞰”升到空中。点击地标可以直达，点指南针朝北，小房子带你回南门。</p><h3>分享给同学</h3><p>点击左上方的校区名显示二维码。拍照会保存一张不带按钮的风景图。</p><small>本作品为杭电回访母校活动创作。校园经艺术化建模，建筑比例与道路位置有所调整，仅供游览。</small>",
   );
 $("#help").onclick = intro;
 $("#share").onclick = () =>
@@ -103,11 +105,148 @@ let renderer,
   travel = null,
   goal = null,
   yaw = entranceYaw(),
-  pitch = 0.076,
+  pitch = 0.047,
   fov = 52,
   clock = 0,
   head = 0;
-const point = new V(-8, 4.6, 160),
+const eyeHeight = 1.64;
+let third = true,
+  followDistance = 5.15,
+  armLength = 5.15,
+  heading = PI - entranceYaw();
+const sideAxis = new V(),
+  boom = new V(),
+  pivot = new V(),
+  backRay = new T.Ray(),
+  hit = new V();
+let cameraWalls = [];
+function prepareCamera() {
+  cameraWalls = walls.map(
+    (b) =>
+      new T.Box3(
+        new V(b.x - b.w / 2 - 0.23, 0, b.z - b.d / 2 - 0.23),
+        new V(b.x + b.w / 2 + 0.23, b.h + 0.25, b.z + b.d / 2 + 0.23),
+      ),
+  );
+  for (const [x, z, h] of trees) {
+    const r = h * 0.334;
+    cameraWalls.push(new T.Box3(new V(x - r, h * 0.438, z - r), new V(x + r, h * 1.02, z + r)));
+  }
+}
+function updateCamera(dt) {
+  const orbit = third && !air;
+  const horizontal = innerWidth >= innerHeight;
+  camera.fov = orbit ? (horizontal ? 55 : 74) : clamp(fov + (horizontal ? 0 : 24), 28, 96);
+  camera.rotation.set(pitch, -yaw, 0, "YXZ");
+  camera.position.copy(point);
+  camera.position.y += head;
+  player.g.visible = false;
+  if (orbit) {
+    const targetY = 1.49;
+    pivot.set(point.x, point.y - eyeHeight + targetY, point.z);
+    // Place the orbit on a sphere around the upper torso. For steep upward views,
+    // move the eye in towards the player before the camera can hit the ground.
+    boom.set(0, 0, 1).applyQuaternion(camera.quaternion);
+    // The shoulder offset keeps the path in front of the player visible.
+    const side = Math.min(0.229, camera.aspect * 0.308) * clamp((followDistance - 2.55) / 2, 0, 1);
+    sideAxis.set(Math.cos(yaw), 0, Math.sin(yaw));
+    boom.addScaledVector(sideAxis, side).normalize();
+    let range = Math.min(followDistance, boom.y < 0 ? (pivot.y - 0.26) / -boom.y : Infinity);
+    backRay.set(pivot, boom);
+    for (const bounds of cameraWalls) {
+      if (bounds.containsPoint(pivot)) continue;
+      if (backRay.intersectBox(bounds, hit)) range = Math.min(range, Math.max(0, hit.distanceTo(pivot) - 0.08));
+    }
+    armLength = Math.min(range, armLength + (range - armLength) * (1 - Math.exp(-10 * dt)));
+    camera.position.copy(pivot).addScaledVector(boom, armLength);
+    // At very close range the player would fill the frame. Tuck into eye level
+    // for a clear view, then restore the same orbit when there is enough room.
+    const blend = smooth(clamp((armLength - 1.3) / 0.95, 0, 1));
+    camera.position.lerp(point, 1 - blend);
+    player.g.visible = blend > 0.79 && point.y < eyeHeight + 0.1 && !travel?.arc;
+  }
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+}
+function chooseGround(mode) {
+  const wasAir = air;
+  third = mode;
+  syncMode(false);
+  if (wasAir) glide(land(point.x, point.z), yaw, -0.035, 0.8);
+  else if (!travel) point.y = eyeHeight;
+  if (!third) heading = PI - yaw;
+  armLength = followDistance;
+}
+function changePerspective() {
+  chooseGround(air ? third : !third);
+}
+function rotateView(dx, dy, sensitivity) {
+  yaw = shortest(yaw - dx * sensitivity);
+  pitch = fitPitch(pitch + dy * sensitivity);
+}
+function unlock() {
+  if (document.pointerLockElement === view) document.exitPointerLock();
+}
+async function mouseLook() {
+  if (document.pointerLockElement === view) {
+    unlock();
+    return;
+  }
+  if (!view.requestPointerLock) {
+    toast("按住画面拖动即可转动视角");
+    return;
+  }
+  try {
+    await view.requestPointerLock();
+  } catch {
+    toast("按住画面拖动即可转动视角");
+  }
+}
+document.addEventListener("pointerlockchange", () => {
+  touch.clear();
+  if (document.pointerLockElement === view) toast("移动鼠标环顾，按 Esc 释放鼠标");
+});
+document.addEventListener("mousemove", (e) => {
+  if (document.pointerLockElement !== view || panel.open) return;
+  if (travel) clearGoal();
+  rotateView(-e.movementX, -e.movementY, 0.0026);
+});
+function moveStudents(dt, strideX, strideZ) {
+  const distance = Math.hypot(strideX, strideZ);
+  const moving = distance > 0.0001;
+  if (moving) heading += shortest(Math.atan2(strideX, strideZ) - heading) * (1 - Math.exp(-16 * dt));
+  else if (!third) heading = PI - yaw;
+  player.g.position.set(point.x, 0.055, point.z);
+  player.g.rotation.y = heading;
+  player.weight += ((moving ? 1 : 0) - player.weight) * (1 - Math.exp(-15 * dt));
+  const run = keys.has("shift") ? 1 : 0;
+  player.step += Math.min(distance * 4.5, dt * (run ? 14 : 10));
+  pose(player, player.step, player.weight, run);
+  for (const a of peds) {
+    const { g, n, speed, t } = a;
+    const pair = n >= 26;
+    const period = pair ? 70 : 136;
+    const velocity = pair ? 1.16 : speed;
+    const phase = (clock * velocity + (pair ? 15 : t * period)) % period;
+    const pos = Math.abs(phase - period / 2) - period / 4;
+    const forward = phase > period * 0.5;
+    if (pair) g.position.set(n === 26 ? -0.1 : 1.08, 0.055, 133.5 + pos + (n === 27 ? 0.35 : 0));
+    else if (n < 16) {
+      const x = a.a + (a.a < 0 ? -1 : 1) * (n < 8 ? 1.2 : 4.0);
+      g.position.set(x, 0.055, pos + (n < 8 ? 65 : -13));
+    } else g.position.set(pos * 1.7, 0.055, a.a - 100);
+    const angle = n >= 16 && !pair ? (forward ? PI * 0.5 : -PI * 0.5) : forward ? 0 : PI;
+    g.rotation.y += shortest(angle - g.rotation.y) * (1 - Math.exp(-12 * dt));
+    a.step += dt * velocity * (n >= 16 && !pair ? 6.4 : 4.9);
+    pose(a, a.step, 1, 0);
+    g.visible =
+      Math.hypot(camera.position.x - g.position.x, camera.position.z - g.position.z) > 0.43 ||
+      camera.position.y > 2.5;
+  }
+  drawStudents();
+}
+
+const point = new V(-8, eyeHeight, 160),
   keys = new Set(),
   touch = new Map(),
   stick = { x: 0, y: 0 };
@@ -156,7 +295,10 @@ document.addEventListener("pointerdown", (e) => {
 });
 function resize() {
   if (!renderer) return;
-  if (!travel && point.z === 160 && point.x === -8 && (yaw === 0.395 || yaw === 0.208)) yaw = entranceYaw();
+  if (!travel && point.z === 160 && point.x === -8 && (yaw === 0.395 || yaw === 0.208)) {
+    yaw = entranceYaw();
+    heading = PI - yaw;
+  }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65, Math.sqrt(3000000 / innerWidth / innerHeight)));
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
@@ -195,6 +337,7 @@ function setup() {
   addShades();
   pedestrians();
   batchPeople();
+  prepareCamera();
   sky = skySetup();
   timeOfDay(dayIndex);
   initLabels();
@@ -215,20 +358,20 @@ function clearGoal() {
     if (air) {
       point.y = Math.max(38, point.y);
       pitch = Math.min(-0.22, pitch);
-    } else if (point.y > 5 || blocked(point.x, point.z)) point.copy(land(point.x, point.z));
+    } else if (point.y > eyeHeight + 0.01 || blocked(point.x, point.z)) point.copy(land(point.x, point.z));
     travel = null;
   }
 }
 function fitPitch(v) {
-  return clamp(v, -1.5, 1.32);
+  return clamp(v, -1.54, 1.53);
 }
 function shortest(a) {
   return Math.atan2(Math.sin(a), Math.cos(a));
 }
 function syncMode(flag) {
   air = flag;
-  for (const b of [$("#walk"), $("#fly")]) {
-    const selected = (b.id === "fly") === air;
+  for (const b of [$("#walk"), $("#third"), $("#fly")]) {
+    const selected = b.id === (air ? "fly" : third ? "third" : "walk");
     b.classList.toggle("active", selected);
     b.setAttribute("aria-pressed", String(selected));
   }
@@ -242,12 +385,13 @@ function jump(i) {
   if (panel.open) panel.close();
   const [name, x, y, z, u, v] = landmarks[i];
   syncMode(false);
-  if (!i) glide(new V(-8, 4.6, 160), entranceYaw(), 0.076, 1.1, 22);
+  if (!i) glide(new V(-8, eyeHeight, 160), entranceYaw(), 0.047, 1.1, 22);
   else {
-    const angle = Math.atan2(y * 0.57 - 2.35, Math.hypot(x - u, z - v));
-    glide(new V(u, 2.35, v), Math.atan2(x - u, v - z), angle, 1.25, 35);
+    const angle = Math.min(third ? 0.196 : 0.52, Math.atan2(y * 0.54 - eyeHeight, Math.hypot(x - u, z - v)));
+    glide(new V(u, eyeHeight, v), Math.atan2(x - u, v - z), angle, 1.25, 35);
     fov = 62;
   }
+  heading = PI - (travel.angle + travel.turn);
   if (innerWidth < 730) toast(name);
 }
 function blocked(x, z) {
@@ -262,9 +406,9 @@ function land(x, z) {
     for (let a = 0; a < tau; a += 0.32) {
       const u = x + r * Math.sin(a),
         v = z + r * Math.cos(a);
-      if (!blocked(u, v)) return new V(u, 2.04, v);
+      if (!blocked(u, v)) return new V(u, eyeHeight, v);
     }
-  return new V(0, 2.04, 140);
+  return new V(0, eyeHeight, 140);
 }
 function toggleAir(on) {
   if (air === on && !travel) return;
@@ -272,15 +416,20 @@ function toggleAir(on) {
   if (on) glide(new V(clamp(point.x, -150, 150), 87, clamp(point.z, -195, 175)), yaw, -0.82, 0.9);
   else glide(land(point.x, point.z), yaw, 0.015, 0.8);
 }
-$("#walk").onclick = () => toggleAir(false);
+$("#walk").onclick = () => chooseGround(false);
+$("#third").onclick = () => chooseGround(true);
 $("#fly").onclick = () => toggleAir(true);
 $("#reset").onclick = () => jump(0);
-$("#north").onclick = () => glide(point.clone(), 0, air ? -0.83 : 0, 0.48);
+$("#north").onclick = () => {
+  clearGoal();
+  glide(point.clone(), 0, air ? -0.83 : 0, 0.48);
+};
 function zoom(step) {
   if (air) {
     clearGoal();
     point.y = clamp(point.y + step * 10, 38, 175);
-  } else fov = clamp(fov + step * 5, 29, 78);
+  } else if (third) followDistance = clamp(followDistance + step * 0.54, 2.55, 9);
+  else fov = clamp(fov + step * 5, 29, 78);
 }
 $("#plus").onclick = () => zoom(-1);
 $("#minus").onclick = () => zoom(1);
@@ -291,15 +440,18 @@ view.onwheel = (e) => {
 const movingKeys = ["w", "a", "s", "d", "arrowleft", "arrowright", "arrowup", "arrowdown"];
 document.addEventListener("keydown", (e) => {
   if (panel.open || e.metaKey || e.ctrlKey || e.altKey) return;
-  let k = e.key.toLowerCase();
-  if (movingKeys.includes(k)) {
+  const k = e.key.toLowerCase();
+  if (["q", "e"].includes(k) || movingKeys.includes(k)) {
     e.preventDefault();
     keys.add(k);
     clearGoal();
   }
   if (k === "shift") keys.add(k);
+  if (!e.repeat && k === "v") changePerspective();
+  if (!e.repeat && k === "l") mouseLook();
   if (!e.repeat && k === "m") openMap();
   if (k === "escape") {
+    unlock();
     $("#timebox").hidden = true;
     clearGoal();
   }
@@ -311,10 +463,10 @@ const vdist = () => {
   return Math.hypot(a.x - b.x, a.y - b.y);
 };
 view.addEventListener("pointerdown", (e) => {
-  if (!ready) return;
+  if (!ready || document.pointerLockElement === view) return;
   clearGoal();
   view.setPointerCapture(e.pointerId);
-  touch.set(e.pointerId, { x: e.clientX, y: e.clientY, m: 0 });
+  touch.set(e.pointerId, { x: e.clientX, y: e.clientY, m: e.button === 0 ? 0 : 10 });
   if (touch.size > 1) touch.forEach((p) => (p.m = 20));
 });
 view.addEventListener("pointermove", (e) => {
@@ -330,14 +482,14 @@ view.addEventListener("pointermove", (e) => {
     zoom((dist - vdist()) * 0.05);
     return;
   }
-  yaw -= dx * 0.004;
-  pitch = fitPitch(pitch + dy * 0.004);
+  rotateView(dx, dy, e.pointerType === "touch" ? 0.0068 : 0.0046);
 });
+view.oncontextmenu = (e) => e.preventDefault();
 view.onpointercancel = (e) => touch.delete(e.pointerId);
 view.onpointerup = (e) => {
   const p = touch.get(e.pointerId);
   touch.delete(e.pointerId);
-  if (!p || p.m > 7) return;
+  if (!p || p.m > 7 || document.pointerLockElement === view) return;
   const ray = new T.Raycaster();
   ray.setFromCamera(new T.Vector2((2 * e.clientX) / innerWidth - 1, 1 - (2 * e.clientY) / innerHeight), camera);
   const end = ray.ray.intersectPlane(new T.Plane(new V(0, 1, 0), 0), new V());
@@ -370,7 +522,8 @@ joy.onlostpointercapture = () => {
   joy.firstElementChild.style.transform = "none";
 };
 function motion(dt) {
-  const speed = air ? 44 : keys.has("shift") ? 16 : 7.6;
+  const speed = air ? 44 : keys.has("shift") ? 8 : 3.4;
+  yaw += ((keys.has("e") ? 1 : 0) - (keys.has("q") ? 1 : 0)) * dt * 2.15;
   if (travel) {
     const a = travel,
       t = smooth(clamp((a.t += dt) / a.time, 0, 1));
@@ -414,39 +567,14 @@ function motion(dt) {
       goal = null;
       toast("前面有障碍，换个方向试试");
     }
-    if (!air) point.y += (2.04 - point.y) * Math.min(1, dt * 4);
   }
-  if (!air && point.y > 5) point.y += (2.04 - point.y) * Math.min(1, dt * 4);
-  head += (len > 0 && !air ? Math.sin(clock * 10) * 0.052 - head : -head) * Math.min(dt * 15, 1);
+
+  head += (len > 0 && !air ? Math.sin(clock * 10) * 0.024 - head : -head) * Math.min(dt * 15, 1);
 }
 function life() {
   sky.dome.position.copy(point);
   sky.clouds.position.set(point.x, 0, point.z);
   waterUniforms.time.value = clock;
-  peds.forEach(({ g, parts, a, n, t, speed }) => {
-    const freq = (clock * speed + t * 136) % 136,
-      pos = Math.abs(freq - 68) - 34;
-    if (n >= 26) {
-      const phase = (clock * 1.15 + 17) % 70;
-      g.position.set(n === 26 ? -10.1 : -8.82, 0.08, 116 + Math.abs(phase - 35) + (n === 27 ? 0.4 : 0));
-      g.rotation.y = phase > 35 ? 0 : PI;
-    } else if (n < 16) {
-      g.position.set(a + (a < 0 ? -1 : 1) * 1.5, 0.08, pos + (n < 8 ? 65 : -13));
-      g.rotation.y = freq > 68 ? 0 : PI;
-    } else {
-      g.position.set(pos * 1.95, 0.08, a - 100);
-      g.rotation.y = freq > 68 ? PI * 0.5 : -PI * 0.5;
-    }
-    const s = Math.sin(clock * speed * 6);
-    parts.forEach((p, i) => {
-      p.rotation.x = s * (i < 2 ? 1 : -1) * (i % 2 ? 0.36 : -0.46);
-    });
-    g.updateMatrixWorld();
-  });
-  crowds.forEach(({ model, pieces }) => {
-    pieces.forEach((p, i) => model.setMatrixAt(i, p.matrixWorld));
-    model.instanceMatrix.needsUpdate = true;
-  });
   birds.forEach((b, i) => {
     const a = i * 0.044 + clock * 0.036;
     b.position.set(
@@ -485,6 +613,10 @@ function obscured(v, dist) {
 }
 function updateLabels() {
   const taken = [];
+  if (player.g.visible) {
+    const face = new V(point.x, 1.61, point.z).project(camera);
+    taken.push({ x: ((face.x + 1) * innerWidth) / 2, y: ((1 - face.y) * innerHeight) / 2 + 20 });
+  }
   markers.forEach(({ el, v, i }) => {
     const dist = point.distanceTo(v),
       p = v.clone().project(camera);
@@ -517,13 +649,12 @@ function animate(now) {
   const dt = clamp((now - last) / 1000, 0, 0.07);
   last = now;
   clock += dt;
+  const prevX = point.x,
+    prevZ = point.z,
+    walking = !air && !travel;
   motion(dt);
-  camera.position.copy(point);
-  camera.position.y += head;
-  camera.rotation.set(pitch, -yaw, 0, "YXZ");
-  camera.fov = clamp(fov + (innerWidth < innerHeight ? 24 : 0), 28, 90);
-  camera.updateProjectionMatrix();
-  camera.updateMatrixWorld();
+  updateCamera(dt);
+  moveStudents(dt, walking ? point.x - prevX : 0, walking ? point.z - prevZ : 0);
   life();
   renderer.render(world, camera);
   if (now - ui > 40) {
