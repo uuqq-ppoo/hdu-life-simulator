@@ -3,8 +3,8 @@
 const landmarks = [
   ["南大门", 29, 28, 104, -8, 160, "gate"],
   ["问鼎广场", 0, 18, 9, 1, 41, "tower"],
-  ["图书馆", 0, 29, -69, -6, -18, "book"],
-  ["月雅湖", 66, 5, 97, 35, 78, "lake"],
+  ["图书馆", 0, 33, -62, -6, -18, "book"],
+  ["月雅湖", 74, 4, 105, 41, 81, "lake"],
   ["第一教学楼", 47, 17, 42, 20, 76, "school"],
   ["信诚楼", -48, 17, -58, -21, -41, "school"],
   ["体育馆", -109, 19, -78, -89, -34, "ball"],
@@ -87,15 +87,26 @@ function mesh(g, m, x, y, z) {
 }
 function flush() {
   for (const [type, parts] of Object.entries(batch)) {
-    const g = geo[type] || geo.b,
-      m = new T.InstancedMesh(g, type === "glow" ? glow : lit, parts.length);
-    parts.forEach(([mat, c], i) => {
-      m.setMatrixAt(i, mat);
-      m.setColorAt(i, c);
-    });
-    m.castShadow = type !== "glow";
-    m.receiveShadow = type !== "glow";
-    world.add(m);
+    const g = geo[type] || geo.b;
+    const material = type === "glow" ? glow : artMaterials[type] || lit;
+    // Separate the larger instance batches into neighborhoods for frustum culling.
+    const areas = new Map();
+    for (const part of parts) {
+      const a = part[0].elements;
+      const k = parts.length < 650 ? 0 : Math.floor(a[12] / 110) * 100 + Math.floor(a[14] / 110);
+      if (!areas.has(k)) areas.set(k, []);
+      areas.get(k).push(part);
+    }
+    for (const group of areas.values()) {
+      const m = new T.InstancedMesh(g, material, group.length);
+      group.forEach(([mat, c], i) => {
+        m.setMatrixAt(i, mat);
+        m.setColorAt(i, c);
+      });
+      m.castShadow = !["glow", "leafy", "flowers", "trim", "lining"].includes(type);
+      m.receiveShadow = !["glow", "leafy", "flowers"].includes(type);
+      world.add(m);
+    }
     parts.length = 0;
   }
 }
@@ -302,14 +313,29 @@ function monument() {
   obstacle(0, z, 7, 7, false);
 }
 const facadeTextures = [];
+const windowMasks = [];
 function facade(kind) {
+  windowMasks[kind] = fabric(1024, 1024, (g, w, h) => {
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 8; i++)
+      for (let j = 0; j < 8; j++) {
+        if (variation() < 0.43) continue;
+        const d = kind === 2 ? 0 : kind === 1 ? 13 : 7;
+        for (let k = 0; k < 3; k++) {
+          g.fillStyle = sample(["#ffe4aa", "#f5cd8c", "#fff8e3", "#967559", "#685343"]);
+          const w = (128 - d * 2) / 3;
+          g.fillRect(128 * i + d + k * w + 4, 128 * j + 17, w - 6, kind === 2 ? 111 : 74);
+        }
+      }
+  });
   const map = canvasTex(1024, 1024, (g, W, H) => {
     const n = 8;
     for (let i = 0; i < n; i++)
       for (let j = 0; j < n; j++) {
         let x = i * 128,
           y = j * 128;
-        g.fillStyle = kind === 0 ? "#c76b57" : kind === 1 ? "#f6e7d3" : "#879fb2";
+        g.fillStyle = kind === 0 ? "#b85d4e" : kind === 1 ? "#e8dac4" : "#879fb2";
         g.fillRect(x, y, 128, 128);
         for (let b = 0; b < 15; b++) {
           g.fillStyle = "#451b2a1c";
@@ -328,6 +354,15 @@ function facade(kind) {
           g.fillStyle = "#fff6de85";
           g.fillRect(x + d + 4, y + 17, 35, h - 6);
         }
+        g.fillStyle = "#092e484d";
+        g.fillRect(x + d + 3, y + 15, 122 - 2 * d, 8);
+        g.fillStyle = "#edffff21";
+        g.beginPath();
+        g.moveTo(x + 42, y + 23);
+        g.lineTo(x + 60, y + 23);
+        g.lineTo(x + 31, y + 79);
+        g.lineTo(x + 18, y + 79);
+        g.fill();
         g.fillStyle = "#e9ebdf";
         g.fillRect(x + d, y + 12, 3, h);
         for (let m = 1; m <= 2; m++) g.fillRect(x + d + ((128 - d * 2) * m) / 3, y + 14, 2, h - 4);
@@ -341,7 +376,9 @@ function facade(kind) {
 function wallFace(x, y, z, w, h, n, kind, r = 0) {
   const map = (facadeTextures[kind] ??= facade(kind)).clone();
   map.repeat.set(Math.max(2, Math.round(w / 3.5)) / 8, n / 8);
-  const mat = new T.MeshLambertMaterial({ map, emissiveMap: map });
+  const emissiveMap = windowMasks[kind].clone();
+  emissiveMap.repeat.copy(map.repeat);
+  const mat = new T.MeshLambertMaterial({ map, emissiveMap });
   const m = mesh(new T.PlaneGeometry(w, h), mat, x, y, z);
   m.rotation.y = r;
   m.receiveShadow = true;
@@ -415,23 +452,10 @@ function library() {
 
 const waterUniforms = { time: { value: 0 }, tint: { value: col("#36bdd4") }, shine: { value: 1 } };
 function lake() {
-  const water = new T.ShaderMaterial({
-    uniforms: waterUniforms,
-    vertexShader: `
- varying vec3 pos;
- void main(){pos=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
-    fragmentShader: `varying vec3 pos;uniform float time,shine; uniform vec3 tint;
- void main(){
- vec2 p=pos.xz;
- float a=sin(p.y*5.+sin(p.x*0.9+time)*.8+time*1.2)+sin(p.y*3.6+sin(p.x*1.7-time)*.6-time);
- float b=sin(p.x*.4+p.y*.36+time*.35)*.07;
- vec3 rgb=tint*(.96+b+a*.064)+vec3(smoothstep(1.82,1.98,a))*.48*shine;
- gl_FragColor=vec4(rgb,1.);
- #include <colorspace_fragment>
- }`,
-  });
+  const water = lakeMaterial();
   function ellipse(w, d, mat, y) {
     const m = mesh(new T.CircleGeometry(1, 112), mat, 73, y, 102);
+    if (mat === water) reflection.surface = m;
     m.scale.set(w, d, 1);
     m.rotation.x = -PI / 2;
     m.receiveShadow = true;
@@ -511,16 +535,17 @@ function stadium() {
   }
 }
 function tree(x, z, h = 7, pink = false, thin = false) {
-  trees.push([x, z, h, pink]);
   const bark = pick(["#744c39", "#86553a", "#584034"]),
     r = h / 8;
   cyl(x, h * 0.26, z, 0.57 * r, h * 0.52, 0.57 * r, bark);
   shade(x, z, h, h * 0.92);
   const c = pink
     ? pick(["#ff97ab", "#ffa3bc", "#ffbbcf"])
-    : pick(["#69aa4f", "#429864", "#96c64c", "#b3ca48", "#53ab71", "#347e59"]);
+    : pick(["#449561", "#338569", "#79b251", "#8cbd43", "#539f59", "#26745b"]);
+  trees.push([x, z, h, pink, c, thin]);
   if (thin) {
-    put("cone", x, h * 0.65, z, h * 0.42, h * 0.87, h * 0.42, c);
+    if (Math.abs(x) > 165 || Math.abs(z) > 195) put("cone", x, h * 0.65, z, h * 0.42, h * 0.87, h * 0.42, c);
+    else put("crown", x, h * 0.58, z, h * 0.39, h * 0.72, h * 0.39, c);
     return;
   }
   for (let i = 0; i < 5; i++) {
@@ -529,7 +554,7 @@ function tree(x, z, h = 7, pink = false, thin = false) {
       dx = d * Math.cos(a),
       dz = d * Math.sin(a),
       y = h * (i === 0 ? 0.87 : 0.6 + rand() * 0.15);
-    if ((pink || z > 80) && i > 0) {
+    if (!pink && z > 80 && i > 0) {
       const tint = pink ? "#ffd1da" : col(c).multiplyScalar(1.33);
       for (let j = 0; j < 3; j++) {
         const theta = a + j * 0.86 - 0.73,
@@ -550,19 +575,20 @@ function tree(x, z, h = 7, pink = false, thin = false) {
     }
     if (i === 1 || i === 3) bar(new V(x, h * 0.27, z), new V(x + dx, y, z + dz), r * 0.26, bark, "c");
     put(
-      "leaf",
+      pink ? "bloom" : "crown",
       x + dx,
       y,
       z + dz,
-      h * (0.46 + rand() * 0.12),
-      h * (pink ? 0.34 : 0.47),
-      h * 0.51,
+      h * (0.414 + rand() * 0.108),
+      h * (pink ? 0.319 : 0.426),
+      h * 0.46,
       col(c).multiplyScalar(i === 0 ? 1.23 : 0.82 + rand() * 0.24),
       a,
     );
   }
 }
 function lamp(x, z) {
+  lamps.push([x, z]);
   cyl(x, 2.24, z, 0.13, 4.45, 0.13, ink);
   cyl(x, 0.37, z, 0.32, 0.7, 0.32, ink);
   box(x, 4.56, z, 0.66, 0.54, 0.66, "#ffeab4");
@@ -578,6 +604,7 @@ function bench(x, z) {
   for (let j = 0; j < 2; j++) box(x, 1 + j * 0.25, z, 3, 0.2, 0.1, "#ce8756");
 }
 function bed(x, z, w, d) {
+  flowerBeds.push([x, z, w, d]);
   box(x, 0.23, z, w, 0.45, d, stone);
   box(x, 0.55, z, w - 0.26, 0.59, d - 0.25, "#589337");
   for (let i = 0; i < w * d * 0.93; i++)
@@ -586,9 +613,9 @@ function bed(x, z, w, d) {
       x + (rand() - 0.5) * (w - 0.6),
       0.8 + rand() * 0.21,
       z + (rand() - 0.5) * (d - 0.65),
-      0.65,
+      0.41,
+      0.25,
       0.42,
-      0.68,
       pick(["#ef4378", "#ff889b", "#ffca46", "#fffbd5"]),
     );
 }
@@ -695,7 +722,7 @@ function landscaping() {
   }
 }
 function ground() {
-  box(0, -0.51, 0, 1000, 1, 1000, "#9dcb64");
+  stonework();
   surface(0, 140, 40, 86, "#fffdfa");
   surface(0, 25, 29, 155, white, 0.03);
   surface(0, 9, 178, 22, white, 0.033);
@@ -1040,7 +1067,7 @@ function drawStudents() {
   }
 }
 function skySetup() {
-  const uniforms = { top: { value: col("#399dfa") }, bottom: { value: col("#e5f9ff") } };
+  const uniforms = { haze: { value: 1 }, top: { value: col("#399dfa") }, bottom: { value: col("#e5f9ff") } };
   const dome = mesh(
     new T.SphereGeometry(690, 32, 24),
     new T.ShaderMaterial({
@@ -1049,9 +1076,39 @@ function skySetup() {
       depthWrite: false,
       vertexShader:
         "varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: `varying vec3 v;uniform vec3 top,bottom;void main(){
- float t=clamp(normalize(v).y*1.86,0.,1.);
- gl_FragColor=vec4(mix(bottom,top,pow(t,.62)),1.);
+      fragmentShader: `varying vec3 v;uniform vec3 top,bottom;uniform float haze;
+ float hash(vec2 p){vec3 p3=fract(p.xyx*vec3(.1031,.11369,.13787)); p3+=dot(p3,p3.yzx+19.19);return fract((p3.x+p3.y)*p3.z);}
+ float puff(vec2 p){
+  vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);
+ }
+ void main(){
+ vec3 ray=normalize(v);float t=clamp(ray.y*1.57,0.,1.);
+ vec3 color=mix(bottom,top,pow(t,.54));
+ vec2 p=ray.xz/(max(ray.y,.015)+.06)*vec2(2.1,2.65)+vec2(37.,5.);
+ float n=.53*puff(p)+.25*puff(p*2.32)+.143*puff(p*5.42)+.064*puff(p*12.43)+.03*puff(p*28.);
+ float soft=smoothstep(.48,.72,n);
+ float day=step(.01,haze);
+ vec3 mist=mix(vec3(.047,.08,.16),mix(vec3(1.,.63,.46),vec3(1.,1.,1.),haze),day);
+ color=mix(color,mist,(.65+.35*soft)*smoothstep(.51,.76,n)*smoothstep(.015,.17,t)*.93);
+ vec3 sun=normalize(vec3(-.097,.344,-1.));
+ float d=length(ray-sun);
+ if(haze<.01){
+  color+=vec3(.22,.34,.52)*exp(-d*16.)+vec3(.91,.95,1.)*(1.-smoothstep(.025,.026,d));
+ }else if(haze<.9){
+  color+=vec3(1.,.35,.065)*1.17*exp(-d*6.)+vec3(1.,.84,.36)*(1.-smoothstep(.033,.035,d));
+ }
+ if(haze>.9){
+   color+=vec3(.74,.51,.28)*exp(-d*9.)+vec3(.86,.9,.84)*(1.-smoothstep(.021,.025,d));
+ }
+ float glow=pow(max(0.,dot(ray,normalize(vec3(-.43,.44,-1.)))),16.);
+ color+=vec3(1.,.8,.53)*glow*.34*day;
+ if(haze<.01&&ray.y>.04){
+   vec2 st=vec2(atan(ray.x,ray.z),asin(ray.y))*147.;
+   float stars=smoothstep(.993,1.,hash(floor(st)))*(1.-smoothstep(.04,.22,length(fract(st)-.5)));
+   color+=stars*vec3(.76,.83,1.);
+ }
+ gl_FragColor=vec4(color,1.);
  #include <colorspace_fragment>
  }`,
     }),
@@ -1060,37 +1117,6 @@ function skySetup() {
     0,
   );
   dome.renderOrder = -5;
-  const clouds = new T.Group();
-  world.add(clouds);
-  for (let i = 0; i < 12; i++) {
-    const cloud = canvasTex(1024, 448, (g, w, h) => {
-      g.filter = "blur(3px)";
-      const circles = [];
-      for (let j = 0; j < 105; j++) {
-        let x = (rand() - 0.5) * 820,
-          y = 315 - rand() * 183 * Math.exp((-x * x) / 39500),
-          r = 12 + rand() * 62;
-        circles.push([512 + x, y, r]);
-      }
-      g.beginPath();
-      for (const [x, y, r] of circles) {
-        g.moveTo(x + r, y);
-        g.arc(x, y, r, 0, tau);
-      }
-      let grad = g.createLinearGradient(0, 90, 0, 424);
-      grad.addColorStop(0, "#ffffff");
-      grad.addColorStop(0.5, "#fffdfa");
-      grad.addColorStop(0.73, "#d7efff88");
-      grad.addColorStop(0.86, "#deeeff00");
-      g.fillStyle = grad;
-      g.fill();
-    });
-    const m = new T.Sprite(new T.SpriteMaterial({ map: cloud, fog: false, depthWrite: false }));
-    const a = (tau * (i + 0.33)) / 12;
-    m.position.set(475 * Math.sin(a), 70 + rand() * 113, -475 * Math.cos(a));
-    m.scale.set(158 + rand() * 174, 80 + rand() * 98, 1);
-    clouds.add(m);
-  }
   for (let j = 0; j < 10; j++) {
     const g = new T.Group();
     for (let s of [-1, 1]) {
@@ -1102,5 +1128,5 @@ function skySetup() {
     birds.push(g);
     world.add(g);
   }
-  return { uniforms, dome, clouds };
+  return { uniforms, dome };
 }

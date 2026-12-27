@@ -2,7 +2,7 @@
 
 [在线逛校园](https://uuqq-ppoo.github.io/hdu-life-simulator/)　·　[下载项目 ZIP](https://github.com/uuqq-ppoo/hdu-life-simulator/archive/refs/heads/main.zip)
 
-为「回访母校」活动制作的 3D 校园。打开网页就从南大门出发。沿主路走到问鼎广场、图书馆，也可以飞到空中看看月雅湖和运动场，或用地图直达 12 个地标。
+为「回访母校」活动制作的 3D 校园。打开网页就从南大门出发。沿开花的林荫道走到问鼎广场，看看图书馆的弧形立面，或去月雅湖边找一找水中的倒影。用地图可以直达 12 个地标，切到俯瞰模式还能看到校园全景。
 
 ## 怎么逛
 
@@ -28,6 +28,6 @@
 
 地标布局和外观参考杭电的[校园地图](https://zhaosheng.hdu.edu.cn/xphone/list.php?cid=82)和[校园胜景](https://www.hdu.edu.cn/773/list.htm)。这是学生制作的风格化室外模型，缩短了步行距离，省略了部分楼宇和道路，不能用于实地导航。
 
-- `data.js` 生成建筑、树木、湖面、行人和碰撞区域。`app.js` 管理视角、输入、地图、时段和拍照。`index.html` 和 `style.css` 提供操作界面。
+- `data.js` 生成建筑、树木、湖面、行人和碰撞区域。`campus.js` 负责建筑细节、植被、湖面反射和景观照明。`app.js` 管理视角、输入、地图、时段和拍照。`index.html` 和 `style.css` 提供操作界面。
 - 项目为静态网页，无需构建。另行部署时，请同步修改 `app.js` 中的分享地址和 `play.svg` 二维码。
 - 本地包含 [Three.js](THREE-LICENSE.txt) 和 [Ma Shan Zheng 字体子集](OFL.txt)。背景音乐由 Sound 生成。

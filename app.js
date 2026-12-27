@@ -251,8 +251,8 @@ const point = new V(-8, eyeHeight, 160),
   touch = new Map(),
   stick = { x: 0, y: 0 };
 const atmosphere = [
-  ["晴昼", "sun", "#3c9eff", "#edfaff", "#daf1fa", "#ffffff", "#ffe4c2", 2.06, 1.85, "#36bed6"],
-  ["黄昏", "dusk", "#766cba", "#ffcb93", "#ffceaf", "#ffb06a", "#f3bec2", 1.92, 1.18, "#ae8896"],
+  ["晴昼", "sun", "#3089ed", "#cdeafa", "#d1e6ef", "#fff1d7", "#ffe2c1", 2.48, 1.54, "#199fa8"],
+  ["黄昏", "dusk", "#7865ab", "#ffb582", "#ffceaf", "#ffb06a", "#f3bec2", 1.92, 1.18, "#ae8896"],
   ["夜晚", "moon", "#0d1946", "#39579a", "#273963", "#82afff", "#5265a4", 0.56, 0.61, "#184575"],
 ];
 function timeOfDay(i) {
@@ -266,21 +266,25 @@ function timeOfDay(i) {
   if (!sky) return;
   sky.uniforms.top.value.set(up);
   sky.uniforms.bottom.value.set(low);
-  sky.clouds.children.forEach((o) => {
-    o.material.color.set(i === 0 ? "#ffffff" : i === 1 ? "#ffbc94" : "#415e9c");
-    o.material.opacity = i === 2 ? 0.45 : 0.93;
-  });
-  world.fog = new T.FogExp2(fog, i === 2 ? 0.006 : 0.0048);
+  sky.uniforms.haze.value = [1, 0.35, 0][i];
+  artMaterials.trim.emissive.set([0, 0x782011, 0xff3619][i]);
+  artMaterials.lining.emissive.set([0, 0x875623, 0xffce79][i]);
+  artMaterials.leafy.emissive.set([0x191613, 0x170e09, 0x02020a][i]);
+  artMaterials.halos.opacity = [0, 0.41, 0.95][i];
+  artMaterials.halos.visible = i !== 0;
+  artMaterials.pools.opacity = [0, 0.22, 0.48][i];
+  artMaterials.pools.visible = i !== 0;
+  world.fog = new T.FogExp2(fog, i === 2 ? 0.0055 : 0.00405);
   ambient.groundColor.set(ground);
   ambient.intensity = power;
   ambient.color.set(i === 0 ? "#e7f3ff" : i === 1 ? "#ffdfeb" : "#b8cdff");
-  light.position.set(i === 1 ? 160 : -110, i === 1 ? 69 : 175, 103);
+  light.position.set(i === 1 ? 175 : -165, i === 1 ? 66 : 148, 75);
   light.color.set(c);
   light.intensity = sun;
   light.shadow.needsUpdate = true;
   waterUniforms.tint.value.set(water);
   waterUniforms.shine.value = i === 2 ? 0.08 : 1;
-  windows.forEach((m, j) => m.emissive.set(i === 2 && j % 3 !== 1 ? "#edaa5d" : "#000000"));
+  windows.forEach((m, j) => m.emissive.set(i === 2 ? "#ffdeae" : i === 1 && j % 3 ? "#cf9663" : "#000000"));
 }
 $("#timebox").innerHTML = atmosphere
   .map(([name, k], i) => '<button data-time="' + i + '">' + icon(k) + name + "</button>")
@@ -299,7 +303,9 @@ function resize() {
     yaw = entranceYaw();
     heading = PI - yaw;
   }
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65, Math.sqrt(3000000 / innerWidth / innerHeight)));
+  renderer.setPixelRatio(
+    Math.min(devicePixelRatio, innerWidth < 800 ? 1.42 : 1.65, Math.sqrt(2600000 / innerWidth / innerHeight)),
+  );
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
 }
@@ -333,6 +339,7 @@ function setup() {
   lake();
   gardens();
   landscaping();
+  campusDetails();
   flush();
   addShades();
   pedestrians();
@@ -387,7 +394,10 @@ function jump(i) {
   syncMode(false);
   if (!i) glide(new V(-8, eyeHeight, 160), entranceYaw(), 0.047, 1.1, 22);
   else {
-    const angle = Math.min(third ? 0.196 : 0.52, Math.atan2(y * 0.54 - eyeHeight, Math.hypot(x - u, z - v)));
+    const angle =
+      i === 3
+        ? -0.074
+        : Math.min(third ? 0.196 : 0.52, Math.atan2(y * 0.54 - eyeHeight, Math.hypot(x - u, z - v)));
     glide(new V(u, eyeHeight, v), Math.atan2(x - u, v - z), angle, 1.25, 35);
     fov = 62;
   }
@@ -573,7 +583,7 @@ function motion(dt) {
 }
 function life() {
   sky.dome.position.copy(point);
-  sky.clouds.position.set(point.x, 0, point.z);
+
   waterUniforms.time.value = clock;
   birds.forEach((b, i) => {
     const a = i * 0.044 + clock * 0.036;
@@ -628,6 +638,7 @@ function updateLabels() {
       p.z > 0 &&
       dist > 12 &&
       !obscured(v, dist) &&
+      !(i === 2 && !air && point.z > 15 && Math.abs(point.x) < 8) &&
       dist < (air ? 335 : 130) &&
       x > 62 &&
       x < innerWidth - 62 &&
@@ -656,6 +667,7 @@ function animate(now) {
   updateCamera(dt);
   moveStudents(dt, walking ? point.x - prevX : 0, walking ? point.z - prevZ : 0);
   life();
+  lakeView();
   renderer.render(world, camera);
   if (now - ui > 40) {
     updateLabels();
@@ -760,6 +772,9 @@ function miniMap() {
   landmarks.forEach(([name, x, _, z], i) => {
     let d = Math.hypot(point.x - x, point.z - z);
     if (i === 0) d = Math.hypot(point.x, point.z - 104);
+    const [, , , , u, v] = landmarks[i];
+    if (!air && Math.hypot(point.x - u, point.z - v) < 10) d = 0;
+    if (i === 3 && Math.hypot((point.x - 73) / 37, (point.z - 102) / 29) < 1.24) d = Math.min(d, 1);
     if (d < dist) {
       dist = d;
       near = i;
