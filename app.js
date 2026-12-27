@@ -23,6 +23,7 @@ const paths = {
   map: "M2 6l6-3 8 3 6-3v15l-6 3-8-3-6 3z M8 3v15m8-12v15",
   fly: "M3 10 21 3l-7 18-3-8zM11 13 21 3",
   mouse: "M5 10a7 7 0 1 1 14 0v5a7 7 0 1 1-14 0v-5M12 6v4",
+  food: "M4 3v6q0 3 3 3t3-3V3M7 3v18M19 21V3c-4 2-5 7-5 11h5",
   home: "M2 11l10-8 10 8M5 9v12h14V9m-9 12v-7h4v7",
   gate: "M2 20h20M4 20V8h16v12M2 8l2-4h16l2 4M9 20v-5a3 3 0 0 1 6 0v5",
   tower: "M4 21h16M7 19V7m10 12V7M5 7h14l-1-3H6zM12 9v10",
@@ -398,7 +399,10 @@ function jump(i) {
       i === 3
         ? -0.074
         : Math.min(third ? 0.196 : 0.52, Math.atan2(y * 0.54 - eyeHeight, Math.hypot(x - u, z - v)));
-    glide(new V(u, eyeHeight, v), Math.atan2(x - u, v - z), angle, 1.25, 35);
+    // Aim at the door, leaving space for the avatar on the left.
+    const entrance = landmarks[i][7];
+    const direction = entrance ? Math.atan2(x - u - (third ? 2.65 : 0), v - z - 7) : Math.atan2(x - u, v - z);
+    glide(new V(u, eyeHeight, v), direction, angle, 1.25, 35);
     fov = 62;
   }
   heading = PI - (travel.angle + travel.turn);
@@ -595,11 +599,20 @@ function life() {
     b.children.forEach((wing, s) => (wing.rotation.z = (s ? 1 : -1) * (0.33 + Math.sin(clock * 5 + i) * 0.3)));
   });
 }
+const placeGroups = [
+  { name: "校园", color: "#326bd8" },
+  { name: "教学楼", color: "#08776f" },
+  { name: "食堂", color: "#bc5421" },
+];
+function groupOf(place) {
+  return place[6] === "food" ? 2 : place[7] ? 1 : 0;
+}
 const markers = [];
 function initLabels() {
   landmarks.forEach(([name, x, y, z, u, v, k], i) => {
     const el = document.createElement("button");
     el.className = "marker";
+    el.style.setProperty("--pin", placeGroups[groupOf(landmarks[i])].color);
     el.innerHTML = "<i>" + icon(k) + "</i>" + name;
     el.onclick = () => jump(i);
     $("#labels").appendChild(el);
@@ -638,13 +651,14 @@ function updateLabels() {
       p.z > 0 &&
       dist > 12 &&
       !obscured(v, dist) &&
+      (air || !landmarks[i][7] || Math.hypot(point.x - landmarks[i][4], point.z - landmarks[i][5]) > 6) &&
       !(i === 2 && !air && point.z > 15 && Math.abs(point.x) < 8) &&
-      dist < (air ? 335 : 130) &&
-      x > 62 &&
-      x < innerWidth - 62 &&
+      dist < (air ? 335 : landmarks[i][7] ? 96 : 130) &&
+      x > 85 &&
+      x < innerWidth - 85 &&
       y > 122 &&
       y < innerHeight - 122 &&
-      !taken.some((q) => Math.abs(x - q.x) < 128 && Math.abs(y - q.y) < 63) &&
+      !taken.some((q) => Math.abs(x - q.x) < 164 && Math.abs(y - q.y) < 63) &&
       !(x < 255 && y > innerHeight - 220);
     el.hidden = !show;
     if (show) {
@@ -691,7 +705,7 @@ $("#shot").onclick = () => {
   });
 };
 
-function drawPlan(c, full = false) {
+function drawPlan(c, full = false, category = 0) {
   const g = c.getContext("2d"),
     w = c.width,
     h = c.height;
@@ -728,6 +742,9 @@ function drawPlan(c, full = false) {
   ])
     rect(x, z, a, b, "#fffdf2");
   for (let j = 0; j < 3; j++) rect(0, -125 - j * 24, 250, 5, "#fffdf2");
+  for (const z of [37, 68, 75]) rect(119, z, 68, 7, "#fffdf2");
+  rect(120, 46, 5, 62, "#fffdf2");
+  rect(120, -161, 9, 26, "#fffdf2");
   rect(75, 9, 3, 110, "#78cadf");
   oval(73, 102, 37, 29, "#70c6e8");
   for (const b of blocks) {
@@ -740,14 +757,18 @@ function drawPlan(c, full = false) {
   oval(-109, -78, 25, 24, "white");
   oval(-109, -78, 19, 18, "#a6bfce");
   rect(0, 104, 75, 4, "#dd6957");
-  landmarks.forEach(([name, x, _, z], i) => {
-    oval(x, z, full ? 9 : 4.2, full ? 9 : 4.2, "#fff");
-    oval(x, z, full ? 7.7 : 2.8, full ? 7.7 : 2.8, "#326bd8");
-    if (full) {
+  landmarks.forEach((place, i) => {
+    const [, x, , z, , , , num] = place,
+      group = groupOf(place);
+    const active = full && group === category;
+    const r = active ? 10 : full ? 4.9 : 3;
+    oval(x, z, r + 1.5, r + 1.5, "#fff");
+    oval(x, z, r, r, placeGroups[group].color);
+    if (active) {
       g.textAlign = "center";
-      g.font = "bold 9px Arial";
+      g.font = "bold 12px Arial";
       g.fillStyle = "#fff";
-      g.fillText(i + 1, x, z + 3);
+      g.fillText(num || i + 1, x, z + 4);
     }
   });
   g.translate(point.x, point.z);
@@ -773,7 +794,8 @@ function miniMap() {
     let d = Math.hypot(point.x - x, point.z - z);
     if (i === 0) d = Math.hypot(point.x, point.z - 104);
     const [, , , , u, v] = landmarks[i];
-    if (!air && Math.hypot(point.x - u, point.z - v) < 10) d = 0;
+    const arrival = Math.hypot(point.x - u, point.z - v);
+    if (!air && arrival < 10) d = arrival - 10;
     if (i === 3 && Math.hypot((point.x - 73) / 37, (point.z - 102) / 29) < 1.24) d = Math.min(d, 1);
     if (d < dist) {
       dist = d;
@@ -788,18 +810,41 @@ function openMap() {
   if (!ready) return;
   modal(
     "校园地标",
-    '<div class="places"><canvas id="plan" width="700" height="808"></canvas><div class="list">' +
-      landmarks
-        .map(
-          ([name], i) =>
-            '<button data-place="' + i + '"><b>' + (i + 1) + "</b>" + name + icon("arrow") + "</button>",
-        )
-        .join("") +
-      "</div></div><small>点选地点直接前往 · 位置为校园示意</small>",
+    `<div class="places">
+    <canvas id="plan" width="700" height="808" aria-label="下沙校区示意图"></canvas>
+    <div class="directory">
+      <div class="filters" role="group" aria-label="地点分类">${placeGroups
+        .map(({ name, color }, i) => `<button data-group="${i}" style="--pin:${color}">${name}</button>`)
+        .join("")}</div>
+      <div class="list"></div>
+    </div>
+    </div><small id="mapNote"></small>`,
   );
-  const c = $("#plan");
-  drawPlan(c, true);
-  panel.querySelectorAll("[data-place]").forEach((el) => (el.onclick = () => jump(+el.dataset.place)));
+  const c = $("#plan"),
+    list = panel.querySelector(".list");
+  const buttons = panel.querySelectorAll("[data-group]");
+  function select(group) {
+    buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === group)));
+    list.style.setProperty("--pin", placeGroups[group].color);
+    list.classList.toggle("dining", group === 2);
+    const ids = landmarks.map((_, i) => i).filter((i) => groupOf(landmarks[i]) === group);
+    if (group) ids.sort((a, b) => landmarks[a][7] - landmarks[b][7]);
+    list.innerHTML = ids
+      .map((i) => {
+        const [name, , , , , , , n, detail] = landmarks[i];
+        return `<button data-place="${i}"><b>${n || i + 1}</b><span>${name}${detail ? `<small>${detail}</small>` : ""}</span>${icon("arrow")}</button>`;
+      })
+      .join("");
+    list.querySelectorAll("button").forEach((el) => (el.onclick = () => jump(+el.dataset.place)));
+    $("#mapNote").textContent = [
+      "点选地点直接前往 · 位置为校园示意",
+      "共 11 栋 · 按杭电教学区指南编号，四教之后是六教",
+      "共 3 栋 · 点选可到楼前，楼层参考杭电生活区指南",
+    ][group];
+    drawPlan(c, true, group);
+  }
+  buttons.forEach((button, i) => (button.onclick = () => select(i)));
+  select(0);
   c.onclick = (e) => {
     const r = c.getBoundingClientRect(),
       x = ((e.clientX - r.left) * 350) / r.width - 175,

@@ -347,7 +347,7 @@ aside {
   border-right: 6px solid transparent;
 }
 .marker i {
-  background: #2168ef;
+  background: var(--pin);
   color: white;
   padding: 5px;
   border-radius: 50%;
@@ -418,11 +418,11 @@ dialog small {
 }
 dialog:has(.places) {
   max-width: 94vw;
-  width: 790px;
+  width: 840px;
 }
 .places {
   display: grid;
-  grid-template-columns: 44% 1fr;
+  grid-template-columns: 43% minmax(0, 1fr);
   gap: 16px;
 }
 #plan {
@@ -430,16 +430,65 @@ dialog:has(.places) {
   border-radius: 15px;
   cursor: crosshair;
 }
+.directory {
+  width: 100%;
+  min-width: 0;
+}
+.filters {
+  display: flex;
+  gap: 5px;
+  background: #e0ebf6;
+  padding: 4px;
+  border-radius: 15px;
+  margin-bottom: 12px;
+}
+.filters button {
+  flex: 1;
+  height: 35px;
+  border-radius: 11px;
+  font-size: 14px;
+  color: #425a74;
+}
+.filters button:before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pin);
+}
+.filters button[aria-pressed="true"] {
+  background: var(--pin);
+  color: white;
+}
+.filters button[aria-pressed="true"]:before {
+  background: white;
+}
+.list.dining {
+  grid-template-columns: 1fr;
+}
+.list.dining button {
+  padding: 16px 12px;
+}
+.list span {
+  text-align: left;
+  white-space: normal;
+}
+.list small {
+  margin: 3px 0 0;
+  font-size: 12px;
+  font-weight: 500;
+}
 .list {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 9px;
-  align-content: center;
+  align-content: start;
 }
 .list button {
   justify-content: flex-start;
   background: #edf5ff;
-  padding: 13px 10px;
+  padding: 11px 9px;
+  background: color-mix(in srgb, var(--pin) 8%, white);
   border-radius: 14px;
   font-size: 14px;
   white-space: nowrap;
@@ -447,7 +496,8 @@ dialog:has(.places) {
 }
 .list b {
   color: white;
-  background: #326bd8;
+  background: var(--pin);
+  flex-shrink: 0;
   border-radius: 50%;
   width: 23px;
   line-height: 23px;
@@ -611,7 +661,8 @@ dialog:has(.places) {
     align-items: center;
   }
   #plan {
-    max-height: 30svh;
+    max-height: 26svh;
+    max-width: 100%;
     width: auto;
   }
   dialog {
@@ -622,7 +673,7 @@ dialog:has(.places) {
     gap: 6px;
   }
   .list button {
-    font-size: 13px;
+    font-size: clamp(11px, 3.38vw, 14px);
     padding: 8px;
   }
   .list svg {

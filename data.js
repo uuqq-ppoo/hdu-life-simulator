@@ -1,19 +1,31 @@
 "use strict";
-// Positions are in our compact model, X east, Z south. [name, focus x/y/z, walk x/z, icon]
+// Positions are in our compact model, X east, Z south. [name, focus x/y/z, walk x/z, icon, building number?, details?]
 const landmarks = [
   ["南大门", 29, 28, 104, -8, 160, "gate"],
   ["问鼎广场", 0, 18, 9, 1, 41, "tower"],
   ["图书馆", 0, 33, -62, -6, -18, "book"],
   ["月雅湖", 74, 4, 105, 41, 81, "lake"],
-  ["第一教学楼", 47, 17, 42, 20, 76, "school"],
-  ["信诚楼", -48, 17, -58, -21, -41, "school"],
+  ["一教 · 信仁楼", 47, 18, 46, 47, 74, "school", 1],
+  ["六教 · 信诚楼", -52, 18, -59, -55, -42.5, "school", 6],
   ["体育馆", -109, 19, -78, -89, -34, "ball"],
   ["东田径场", 114, 4, -25, 91, 1, "flag"],
   ["学生活动中心", 105, 16, -78, 85, -49, "star"],
   ["生活区", 0, 19, -158, 0, -108, "home"],
-  ["第七教学楼", 48, 17, -58, 21, -41, "school"],
+  ["七教 · 信博楼", 52, 18, -59, 49, -42.5, "school", 7],
   ["行政楼", -109, 21, 54, -84, 81, "school"],
+  ["二教 · 信义楼", -48, 18, 46, -48, 74, "school", 2],
+  ["三教 · 信理楼", 48, 18, -18, 48, 9, "school", 3],
+  ["四教 · 信智楼", -48, 18, -18, -48, 9, "school", 4],
+  ["八教 · 信远楼", -72, 12, -88, -78, -73, "school", 8],
+  ["九教 · 力行楼", 137, 18, 52, 131, 75, "school", 9],
+  ["十教 · 笃学楼", 104, 15, 52, 109, 72, "school", 10],
+  ["十一教 · 求新楼", 137, 18, 21, 134, 41, "school", 11, "圣光机联合学院"],
+  ["十二教 · 守正楼", 104, 15, 21, 101, 41, "school", 12],
+  ["一餐", -80, 10, -137, -83, -114, "food", 1, "1F 第一餐厅　2F 清真餐厅"],
+  ["三餐", 80, 14, -137, 74, -114, "food", 3, "1F 第三餐厅　2F 美食城　3F 教职工餐厅"],
+  ["五餐 · 六餐", 120, 10, -185, 117, -162, "food", 5, "1F 第五餐厅　2F 第六餐厅"],
 ];
+const diningHalls = landmarks.filter((l) => l[6] === "food");
 const T = THREE,
   V = T.Vector3,
   PI = Math.PI,
@@ -647,13 +659,13 @@ function gardens() {
     }
     for (let i = 0; i < 16; i++) {
       const x = i * 8 + 13;
-      tree(x * side, -114, 6 + rand() * 4, i % 3 === 1);
+      if (Math.abs(x - 78) > 10) tree(x * side, -114, 6 + rand() * 4, i % 3 === 1);
       tree(x * side, -95, 7 + rand() * 3, i % 3 === 1);
       if (i % 2 === 1) lamp(side * x, -98);
     }
     for (let i = 0; i < 12; i++) tree(side * (12 + rand() * 3), -123 - i * 6, 6 + rand() * 3, i % 4 === 0);
     for (let i = 0; i < 6; i++) {
-      tree(side * (27 + i * 8), -8, 7 + rand() * 2);
+      if (i !== 2 && i !== 3) tree(side * (27 + i * 8), -8, 7 + rand() * 2);
       tree(side * (27 + i * 8), 24, 7 + rand() * 2);
     }
     bed(side * 17, 17, 6, 3);
@@ -681,7 +693,14 @@ function gardens() {
       Math.abs(z - 74) < 5
     )
       continue;
-    if ((x > 81 && z < 12 && z > -90) || Math.hypot((x - 73) / 45, (z - 102) / 36) < 1.1) continue;
+    if (diningHalls.some(([, u, , v]) => Math.abs(x - u) < 18 && z > v && z < v + 30)) continue;
+    if (
+      landmarks.some(
+        ([, u, , v, , , k, n]) => k === "school" && n && Math.abs(x - u) < 12 && z > v && z < v + 29,
+      )
+    )
+      continue;
+    if ((x > 81 && z < 78 && z > -90) || Math.hypot((x - 73) / 45, (z - 102) / 36) < 1.1) continue;
     if (walls.some((b) => Math.abs(x - b.x) < b.w / 2 + 3 && Math.abs(z - b.z) < b.d / 2 + 4)) continue;
     tree(x, z, 4 + rand() * 8, rand() < 0.12, rand() < 0.35);
   }
@@ -717,7 +736,7 @@ function landscaping() {
   for (let i = 0; i < 145; i++) {
     let a = (i * tau) / 145,
       r = 184 + rand() * 30;
-    if (Math.abs(Math.cos(a)) < 0.15) continue;
+    if (Math.abs(Math.cos(a)) < 0.15 || (Math.cos(a) * r > 100 && Math.sin(a) * r < -130)) continue;
     tree(Math.cos(a) * r, Math.sin(a) * r, 10 + rand() * 8, false, true);
   }
 }
@@ -759,9 +778,37 @@ function ground() {
     box(x + 13, 9, z - 8, 4, 4, 12, "#9bbdd3");
   }
   school(-110, 54, 38, 18, 7, 1);
-  school(111, 49, 43, 14, 5);
+  // Workshop west of the library, and the four buildings south of the track.
+  school(-72, -88, 30, 8, 3, 1);
+  surface(-75, -81.4, 21, 5, white, 0.047);
+  surface(-78, -76, 5, 9, white, 0.048);
+  for (const z of [21, 52]) {
+    surface(118, z + 16, 68, 9, white, 0.042);
+    for (const x of [104, 137]) {
+      school(x, z, 26, 12, x === 137 ? 5 : 4, z === 21 ? 1 : 0);
+      surface(x, z + 9, 10, 7, white, 0.045);
+      for (const side of [-1, 1]) {
+        tree(x + side * 12, z + 10, 6.6, side === 1);
+        bed(x + side * 8, z + 9, 4, 2);
+      }
+    }
+  }
+  surface(120.5, 46, 5, 62, white, 0.047);
+  surface(120, 75, 65, 7, white, 0.049);
   school(105, -79, 36, 13, 4, 1);
-  for (let j = 0; j < 3; j++) for (let i of [-3, -2, -1, 1, 2, 3]) school(i * 40, -137 - j * 24, 31, 11, 6, 1);
+  for (let j = 0; j < 3; j++)
+    for (let i of [-3, -2, -1, 1, 2, 3]) {
+      const x = i * 40,
+        z = -137 - j * 24;
+      if (!diningHalls.some(([, u, , v]) => x === u && (z === v || z === v + 24))) school(x, z, 31, 11, 6, 1);
+    }
+  for (const hall of diningHalls) diningHall(hall);
+  for (const x of [-80, 80]) {
+    surface(x, -115, 10, 21, white, 0.048);
+    for (let i = -4; i <= 4; i++) box(x + i * 1.15, 0.087, -105, 0.51, 0.016, 9, white);
+  }
+  surface(120, -161, 9, 26, white, 0.051);
+  surface(140, -149, 31, 6, white, 0.046);
   // The distant city has a lower contrast to preserve the campus silhouette.
   for (let i = 0; i < 85; i++) {
     const a = i * 2.3999,

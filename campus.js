@@ -412,10 +412,9 @@ function square() {
 }
 function buildingDetails() {
   // Floor bands, projecting sun shades, recessed doorways and roof parapets.
-  const names = ["第一教学楼", "信诚楼", "学生活动中心", "第七教学楼", "行政楼"];
-  const labels = landmarks.filter((l) => names.includes(l[0]));
+  const labels = landmarks.filter((l) => l[6] === "school" || l[6] === "star");
   for (const { x, z, w, d, h } of blocks) {
-    if (w < 30 || x === 0 || x === -109) continue;
+    if (w < 25 || x === 0 || x === -109 || diningHalls.some((l) => l[1] === x && l[3] === z)) continue;
     const width = w - 0.5,
       depth = d - 0.5,
       front = z + depth * 0.5,
@@ -460,6 +459,7 @@ function buildingDetails() {
             x === 105 ? "#d97e4f" : "#e4d6bc",
           );
     }
+    if (sign?.[7]) academicEntrance(sign, x, h, front, width);
     if (sign) {
       const lettering = canvasTex(768, 116, (g, w, h) => {
         g.fillStyle = "#204878";
@@ -469,7 +469,7 @@ function buildingDetails() {
         g.fillStyle = "#ffffff";
         g.textAlign = "center";
         g.font = '600 75px "PingFang SC","Microsoft YaHei",sans-serif';
-        g.fillText(sign[0].split("").join(" "), w / 2, 84, w - 67);
+        g.fillText(sign[0].includes("·") ? sign[0] : sign[0].split("").join(" "), w / 2, 84, w - 67);
       });
       box(x, 4.27, front + 2.71, 6.5, 1.03, 0.49, white);
       decorPlane(x, 4.27, front + 2.976, 6.4, 0.92, new T.MeshBasicMaterial({ map: lettering }));
@@ -697,9 +697,9 @@ function shore() {
     [64, 139],
     [99, 132],
     [116, 98],
-    [107, 76],
+    [113, 81],
     [80, 66],
-    [48, 75],
+    [56, 77],
   ]) {
     const h = 7 + variation() * 3;
     cyl(u, h * 0.32, v, 0.49, h * 0.64, 0.49, "#6c4c37");
@@ -909,5 +909,113 @@ function bikeRacks() {
         sample(["#1bbadb", "#204e83", "#f9b12a", "#67c8c6"]),
       );
     obstacle(x + (n - 1) * 0.65, z, n * 1.3, 1.42, false, 1.22);
+  }
+}
+
+// Large wall numbers stay legible when a floating marker is hidden by the roof.
+function facadeSign(x, y, z, w, h, text, bg, colour = "#fff") {
+  const map = canvasTex(768, Math.round((768 * h) / w), (ctx, W, H) => {
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = colour;
+    ctx.font = "bold " + Math.round(H * 0.69) + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillText(text, W / 2, H * 0.53, W * 0.9);
+  });
+  decorPlane(x, y, z, w, h, new T.MeshBasicMaterial({ map }));
+}
+function academicEntrance(place, x, h, front, width) {
+  const n = place[7],
+    colour = n === 11 ? "#174987" : n === 4 ? "#9c4a32" : n % 2 ? "#196969" : "#38567a";
+  const bay = x - width / 2 + 3;
+  box(bay, h * 0.5, front + 0.88, 4, h + 1.5, 1.28, stone);
+  box(bay, h * 0.5, front + 1.55, 3.4, h + 0.74, 0.12, colour);
+  facadeSign(bay, h - 2.18, front + 1.63, 3.4, 3.17, String(n).padStart(2, "0"), colour);
+  for (const s of [-1, 1]) {
+    box(x + s * 3.67, 1.8, front + 2.45, 0.28, 3.6, 0.28, white);
+    box(x + s * 3.67, 0.35, front + 2.45, 0.48, 0.7, 0.48, stone);
+    obstacle(x + s * 3.67, front + 2.45, 0.35, 0.35, false, 3.6);
+  }
+  if (n === 4 || n === 11 || n === 8) {
+    for (let j = 0; j < 12; j++)
+      box(
+        x + 4 + (j * (width / 2 - 5)) / 11,
+        h * 0.52,
+        front + 0.93,
+        0.17,
+        h - 0.4,
+        1,
+        n === 4 ? "#b97042" : white,
+      );
+    box(x, h + 0.89, front + 0.48, width + 1.5, 0.42, 3.2, white);
+  }
+  if (n === 11) {
+    box(x, 6.22, front + 1.29, 10.1, 1.64, 0.51, white);
+    facadeSign(x, 6.22, front + 1.56, 9.9, 1.44, "圣 光 机 联 合 学 院", colour, "#ffdfa2");
+  }
+}
+function diningHall([name, x, , z, , , , number, levels]) {
+  const floors = levels.split("　"),
+    h = floors.length * 4,
+    f = z + 6;
+  const accent = number === 1 ? "#b5512f" : number === 3 ? "#176457" : "#315487";
+  obstacle(x, z, 31, 12.6, true, h + 0.6);
+  box(x, h / 2, z, 30, h, 12, "#f3d8b0");
+  for (let i = 0; i < 4; i++) {
+    const r = (i * PI) / 2;
+    wallFace(
+      x + Math.sin(r) * (i % 2 ? 15.03 : 6.03),
+      h / 2,
+      z + Math.cos(r) * (i % 2 ? 15.03 : 6.03),
+      i % 2 ? 12 : 30,
+      h,
+      floors.length,
+      2,
+      r,
+    );
+  }
+  for (let j = 1; j <= floors.length; j++) {
+    box(x, 4 * j - 0.23, z, 31, 0.46, 13.7, white);
+    box(x, 4 * j - 0.4, f + 0.88, 31, 0.19, 0.1, accent);
+    box(x, 4 * j - 1.9, f + 0.1, 30, 0.11, 0.17, "#fce4b6");
+    facadeSign(x + 10, 4 * j - 2.04, f + 0.41, 6.15, 1.18, floors[j - 1], accent);
+  }
+  for (let i = -4; i <= 4; i++) {
+    box(x + i * 3.67, h / 2, f + 0.17, 0.23, h, 0.4, white);
+    if (Math.abs(i) >= 2) box(x + i * 3.67, 1.87, f + 2.37, 0.29, 3.74, 0.36, "#945432");
+  }
+  box(x, h + 0.12, z, 29, 0.26, 11.8, "#93acb4");
+  box(x, h + 0.48, z - 1, 13, 0.8, 6, stone);
+  box(x, h + 0.91, z - 1, 14, 0.17, 6.6, white);
+  box(x, 3.44, f + 1.6, 31, 0.33, 3.5, accent);
+  box(x, 3.22, f + 1.6, 31, 0.115, 3.5, "#e8bd84");
+  box(x, 4.24, f + 3.17, 10, 1.59, 0.55, "#fff2da");
+  facadeSign(
+    x,
+    4.24,
+    f + 3.46,
+    9.8,
+    1.41,
+    number === 5 ? "第五餐厅 · 第六餐厅" : floors[0].slice(3).split("").join(" "),
+    accent,
+  );
+  surface(x, z + 10, 31, 8, "#fff0da", 0.05);
+  for (let s of [-1, 1]) {
+    for (let j = 0; j < 3; j++) box(x + s * (0.14 + j * 1.4), 1.6, f + 0.22, 0.09, 3.2, 0.13, white);
+    box(x + s * 0.26, 1.37, f + 0.31, 0.09, 0.72, 0.11, "#fcd679");
+    const u = x + s * 10,
+      v = f + 4.5;
+    cyl(u, 1.39, v, 0.09, 2.78, 0.09, ink);
+    cyl(u, 0.82, v, 1.84, 0.14, 1.84, "#fff3d3");
+    for (let k of [-1, 1]) {
+      cyl(u + 1.31 * k, 0.28, v, 0.27, 0.56, 0.27, ink);
+      cyl(u + 1.31 * k, 0.57, v, 0.68, 0.12, 0.68, accent);
+    }
+    put("cone", u, 2.88, v, 4.4, 0.93, 4.4, number === 3 ? "#efa249" : "#e66544");
+    cyl(u, 2.42, v, 4.4, 0.13, 4.4, "#fff8e8");
+    obstacle(u, v, 3.45, 1.9, false, 3.31);
+    bed(x + 6 * s, f + 4.6, 3, 1.4);
+    tree(x + 14 * s, f + 8, 7, s > 0);
   }
 }
