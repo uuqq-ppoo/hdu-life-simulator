@@ -917,7 +917,10 @@ dialog:has(.places) {
   font-weight: 700;
   touch-action: none;
 }
-#run {
+#campusActions {
+  display: flex;
+  gap: 9px;
+  align-items: center;
   position: absolute;
   top: 100px;
   left: 26px;
@@ -940,7 +943,7 @@ dialog:has(.places) {
 }
 #jump,
 #raceUI,
-body.racing :is(header, #labels, #nav, #mini, aside, #joy, #jump, #run, #toast, #timebox) {
+body.racing :is(header, #labels, #nav, #mini, aside, #joy, #jump, #campusActions, #toast, #timebox) {
   display: none;
 }
 body.racing #raceUI {
@@ -1179,8 +1182,6 @@ dialog:has(.runMenu) {
 }
 @media (max-width: 730px) {
   #run {
-    top: 73px;
-    left: 13px;
     height: 39px;
     font-size: 13px;
     padding: 0 12px;
@@ -1223,8 +1224,6 @@ dialog:has(.runMenu) {
     height: 57px;
   }
   #run {
-    top: 72px;
-    left: 15px;
     height: 38px;
   }
   #scoreboard {
@@ -1277,5 +1276,439 @@ dialog:has(.runMenu) {
   }
   dialog:has(.runMenu) .panelHead {
     margin: 0 0 6px;
+  }
+}
+
+#closetButton {
+  height: 46px;
+  padding: 0 15px;
+  border-radius: 16px;
+  font-weight: 700;
+  color: #1b4d9b;
+}
+#closetButton kbd {
+  background: #e2edff;
+  font: 600 12px system-ui;
+  border-radius: 6px;
+  padding: 3px 6px;
+}
+#closetButton:hover {
+  background: #f0f7ff;
+}
+dialog:has(#closet) {
+  width: 838px;
+  max-width: 95vw;
+  height: min(592px, 94svh);
+  max-height: 94svh;
+  overflow: hidden;
+  background: #fff;
+  padding: 20px 23px 23px;
+  border: 0;
+  box-shadow: 0 24px 84px #0a284852;
+}
+dialog:has(#closet) .panelHead {
+  margin-bottom: 15px;
+  height: 34px;
+}
+#closet {
+  display: grid;
+  grid-template-columns: 43% 1fr;
+  height: calc(100% - 49px);
+  gap: 22px;
+}
+#fitting {
+  position: relative;
+  isolation: isolate;
+  border-radius: 20px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 75%, #f4f9ff 0%, #d5eeff 49%, #abceff 100%);
+}
+#fitting:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(#598bc433 0.95px, transparent 1px) 0 0/14px 14px;
+  mask-image: linear-gradient(160deg, #000, transparent 55%, #000);
+}
+#fitting:after {
+  content: "";
+  position: absolute;
+  bottom: 11%;
+  width: 73%;
+  height: 10%;
+  left: 13.5%;
+  border-radius: 50%;
+  box-shadow:
+    0 6px 0 #b5d3ef,
+    0 16px 24px #37577930;
+  background: #ffffffdb;
+  z-index: -1;
+}
+#outfitName {
+  position: absolute;
+  top: 13px;
+  left: 14px;
+  font-size: 12px;
+  color: #295d9c;
+  font-weight: 700;
+  background: #ffffffbd;
+  border-radius: 18px;
+  padding: 6px 12px;
+  z-index: 1;
+  pointer-events: none;
+}
+#stage {
+  position: absolute;
+  inset: 4% 0 7%;
+}
+#stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+#stage canvas:active {
+  cursor: grabbing;
+}
+#mirror {
+  position: absolute;
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+  bottom: 14px;
+  width: 100%;
+}
+#mirror button {
+  background: #fff;
+  color: #234879;
+  padding: 8px 13px;
+  border-radius: 24px;
+  font-size: 13px;
+  box-shadow: 0 2px 6px #4076ba22;
+}
+#mirror button[aria-pressed="true"] {
+  background: #2168de;
+  color: white;
+}
+#closet .ico {
+  width: 17px;
+  height: 17px;
+}
+#rack {
+  display: grid;
+  grid-template-rows: 43px minmax(0, 1fr) 47px;
+  gap: 13px;
+  min-height: 0;
+  min-width: 0;
+}
+#closetTabs {
+  display: flex;
+  padding: 4px;
+  background: #edf3fb;
+  border-radius: 14px;
+}
+#closetTabs button {
+  flex: 1;
+  color: #5b7191;
+  border-radius: 11px;
+  font-size: 14px;
+}
+#closetTabs button[aria-pressed="true"] {
+  color: #1e64db;
+  background: white;
+  box-shadow: 0 2px 6px #2647781f;
+}
+#closetChoices {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 3px 4px;
+  scrollbar-width: thin;
+}
+.outfits {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  align-content: center;
+  min-height: 100%;
+}
+.outfits button {
+  display: block;
+  position: relative;
+  border-radius: 17px;
+  overflow: hidden;
+  background: var(--tile, #dfecff);
+  border: 2px solid transparent;
+}
+.outfits button:nth-child(2) {
+  --tile: #fce2e7;
+}
+.outfits button:nth-child(3) {
+  --tile: #ffead5;
+}
+.outfits button:nth-child(4) {
+  --tile: #d6f3ea;
+}
+.outfits button:nth-child(5) {
+  --tile: #ece3fc;
+}
+.outfits button:nth-child(6) {
+  --tile: #dae0f3;
+}
+.outfits canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 9px 0 0;
+}
+.outfits span {
+  display: block;
+  font-size: 14px;
+  text-align: center;
+  padding: 9px 0;
+  background: #ffffff82;
+}
+.outfits button[aria-pressed="true"] {
+  border-color: #2465e6;
+  color: #1850b8;
+}
+.outfits button[aria-pressed="true"]:after,
+.dye[aria-pressed="true"]:after {
+  content: "";
+  background: #2066e7
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m5 10 3.2 3.2L15 6.8' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+}
+.options {
+  margin: 0 0 12px;
+  padding: 1px;
+}
+.options strong {
+  font-size: 13px;
+  color: #415675;
+}
+.options > div {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 7px;
+  padding: 1px;
+}
+.options button:not(.dye) {
+  font-size: 14px;
+  min-height: 35px;
+  padding: 4px 12px;
+  border-radius: 11px;
+  background: #f1f5fc;
+  border: 1px solid transparent;
+  font-weight: 500;
+}
+.options button:not(.dye)[aria-pressed="true"] {
+  border-color: #3272ed;
+  background: #eaf3ff;
+  color: #1456c9;
+  font-weight: 700;
+}
+.options .dye {
+  background: var(--tint);
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #101a3014;
+  position: relative;
+}
+.options .dye[aria-pressed="true"] {
+  outline: 2px solid #2973ee;
+  outline-offset: 2px;
+}
+.dye[aria-pressed="true"]:after {
+  width: 15px;
+  height: 15px;
+  right: -4px;
+  top: -4px;
+}
+#closetActions {
+  display: flex;
+  gap: 10px;
+  font-size: 14px;
+}
+#closetActions button {
+  padding: 0 12px;
+  color: #37619f;
+  border-radius: 14px;
+}
+#closetActions #shuffle {
+  background: #edf4ff;
+}
+#closetActions #wear {
+  background: #2166e5;
+  color: white;
+  flex: 1;
+  box-shadow: 0 5px 12px #2166e529;
+}
+#rack button:hover {
+  filter: brightness(0.965);
+}
+@media (pointer: coarse), (max-width: 730px) {
+  #closetButton kbd {
+    display: none;
+  }
+}
+@media (max-width: 730px), (max-height: 560px) {
+  #campusActions {
+    left: 13px;
+    top: 73px;
+    gap: 7px;
+  }
+  #closetButton {
+    height: 39px;
+    font-size: 13px;
+    padding: 0 11px;
+    border-radius: 14px;
+    gap: 5px;
+  }
+}
+@media (max-width: 760px), (max-height: 550px) {
+  dialog:has(#closet) {
+    height: min(780px, 96svh);
+    max-height: 96svh;
+    padding: 12px 14px 15px;
+  }
+  dialog:has(#closet) .panelHead {
+    margin-bottom: 8px;
+    height: 30px;
+  }
+  dialog:has(#closet) h2 {
+    font-size: 19px;
+  }
+  #closet {
+    height: calc(100% - 38px);
+    gap: 11px;
+  }
+  #closetActions {
+    gap: 5px;
+    font-size: 13px;
+  }
+  #closetActions button {
+    padding: 0 9px;
+  }
+  #rack {
+    grid-template-rows: 39px minmax(0, 1fr) 42px;
+    gap: 7px;
+  }
+  .options > div {
+    gap: 7px;
+  }
+  .options .dye {
+    width: clamp(23px, 6.8vw, 31px);
+    height: clamp(23px, 6.8vw, 31px);
+  }
+  .options button:not(.dye) {
+    font-size: 13px;
+    padding: 3px 9px;
+    min-height: 32px;
+  }
+  .outfits {
+    gap: 8px;
+  }
+  .outfits span {
+    font-size: 13px;
+    padding: 6px 0;
+  }
+  .outfits canvas {
+    margin-top: 4px;
+  }
+  #mirror {
+    bottom: 9px;
+    gap: 5px;
+  }
+  #mirror button {
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  #closet {
+    grid-template-columns: 1fr;
+    grid-template-rows: 42% minmax(0, 1fr);
+  }
+  #stage {
+    inset: 0;
+  }
+  #outfitName {
+    top: 10px;
+    left: 9px;
+    padding: 4px 8px;
+  }
+  #fitting:after {
+    bottom: 6%;
+    width: 52%;
+    left: 24%;
+  }
+  #mirror {
+    justify-content: space-between;
+    padding: 0 10px;
+  }
+  #mirror button {
+    gap: 4px;
+    padding: 7px 8px;
+  }
+  .outfits canvas {
+    height: clamp(47px, 9svh, 94px);
+    object-fit: contain;
+    object-position: center bottom;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #closet {
+    grid-template-columns: 36% 1fr;
+  }
+  #stage {
+    inset: 0 0 8%;
+  }
+  #mirror {
+    justify-content: space-between;
+    padding: 0 5px;
+  }
+  #outfitName {
+    font-size: 11px;
+    padding: 4px 7px;
+    top: 6px;
+    left: 6px;
+  }
+  .outfits canvas {
+    height: clamp(38px, 15svh, 80px);
+    object-fit: contain;
+    object-position: center bottom;
+  }
+  .outfits span {
+    padding: 3px 0;
+  }
+}
+
+.options .dye:disabled {
+  opacity: 0.36;
+  cursor: default;
+  outline: none;
+}
+.dye:disabled:after {
+  display: none;
+}
+#closetChoices button:focus-visible {
+  outline-offset: 1px;
+}
+@media (max-width: 345px) {
+  #closetActions button {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  #closetActions button .ico {
+    display: none;
   }
 }

@@ -982,8 +982,7 @@ const students = [],
   crowds = [];
 let player;
 function student(i) {
-  const hero = i === -1,
-    variant = hero ? 0 : i === 26 ? 1 : i === 27 ? 2 : i % 8;
+  const variant = i === 26 ? 1 : i === 27 ? 2 : i % 8;
   const [coat, sleeve, pants, bag, hair, style] = [
     ["#2361d4", "#fff9e5", "#344769", "#f4b450", "#302637", "cap"],
     ["#ed9439", "#ffad48", "#37556f", "#25727b", "#452e29", "ponytail"],
@@ -1006,7 +1005,8 @@ function student(i) {
   const g = group(),
     pelvis = group(g, 0, 0.765),
     upper = group(pelvis),
-    face = group(upper, 0, 0.82, 0.012);
+    face = group(upper, 0, 0.832, 0.012);
+  face.scale.set(1.38, 1.29, 1.31);
   const nodes = [],
     legs = [],
     arms = [];
@@ -1062,37 +1062,12 @@ function student(i) {
   // Backpack with a carry handle, two straps, patch, zipper and a hanging tag.
   const pack = group(upper, 0, 0.293, -0.205);
   part(pack, "rim", dark, 0, 0.229, 0, 0.135, 0.12, 0.19);
-  part(pack, "round", hero ? "#b96527" : bag, 0, 0, -0.015, 0.456, 0.51, 0.244);
+  part(pack, "round", bag, 0, 0, -0.015, 0.456, 0.51, 0.244);
   part(pack, "round", bag, 0, 0.002, -0.067, 0.442, 0.49, 0.212);
-  part(pack, "round", hero ? "#ffcf69" : bag, 0, -0.081, -0.151, 0.366, 0.212, 0.136);
+  part(pack, "round", bag, 0, -0.081, -0.151, 0.366, 0.212, 0.136);
   stripe(pack, dark, 0, -0.034, -0.219, 0.251, 0.013, 0.008, true);
   stripe(pack, cream, 0.092, -0.061, -0.228, 0.017, 0.058, 0.015, true).rotation.z = 0.16;
   stripe(pack, cream, 0, 0.095, -0.174, 0.183, 0.084, 0.022);
-  if (hero) {
-    for (const x of [0.073, 0.042, 0.015, -0.042])
-      stripe(pack, coat, x, 0.095, -0.189, 0.01, 0.049, 0.004, true);
-    stripe(pack, coat, 0.057, 0.095, -0.189, 0.035, 0.009, 0.006, true);
-    for (const y of [0.074, 0.116]) stripe(pack, coat, 0, y, -0.19, 0.031, 0.008, 0.005, true);
-    stripe(pack, coat, -0.015, 0.095, -0.19, 0.009, 0.038, 0.005, true);
-    stripe(pack, coat, -0.072, 0.095, -0.19, 0.009, 0.049, 0.005, true);
-    stripe(pack, coat, -0.057, 0.074, -0.19, 0.03, 0.009, 0.005, true);
-    for (const s of [-1, 1]) {
-      const { hip, knee, ankle } = legs[s === 1 ? 1 : 0],
-        { shoulder } = arms[s === 1 ? 1 : 0];
-      stripe(hip, "#6ca3df", s * 0.107, -0.145, 0, 0.01, 0.274, 0.022);
-      stripe(knee, "#6ca3df", s * 0.092, -0.125, 0, 0.012, 0.205, 0.021);
-      stripe(ankle, "#ff9e47", 0, -0.035, -0.103, 0.116, 0.029, 0.015);
-      part(shoulder, "c", coat, 0, -0.146, 0, 0.193, 0.06, 0.213);
-      part(shoulder, "c", "#f7ad42", 0, -0.193, 0, 0.191, 0.016, 0.211);
-      stripe(pack, cream, s * 0.144, 0.093, -0.143, 0.024, 0.13, 0.02).rotation.z = s * 0.18;
-      stripe(pack, "#563826", s * 0.117, -0.16, -0.212, 0.048, 0.033, 0.02);
-    }
-    stripe(pack, "#fff2cf", 0, -0.139, -0.219, 0.11, 0.015, 0.01);
-    oval(pack, cream, -0.174, 0.024, -0.17, 0.065, 0.065, 0.018);
-    oval(pack, "#2285f4", -0.174, 0.024, -0.18, 0.04, 0.04, 0.018);
-    part(pack, "c", "#5fa0c1", 0.219, -0.063, -0.042, 0.081, 0.212, 0.081);
-    part(pack, "c", cream, 0.219, 0.05, -0.042, 0.067, 0.043, 0.067);
-  }
   // The face points along local +Z. Eyes and lids belong to the head joint.
   oval(face, skin, 0, 0, 0, 0.503, 0.505, 0.467);
   oval(face, hair, 0, 0.083, -0.044, 0.561, 0.472, 0.505);
@@ -1134,14 +1109,6 @@ function student(i) {
     for (const s of [-1, 1]) stripe(face, cream, s * 0.031, 0.22, 0.276, 0.021, 0.09, 0.016);
     stripe(face, cream, 0, 0.22, 0.278, 0.069, 0.018, 0.015);
     stripe(face, cream, 0, 0.151, -0.282, 0.163, 0.036, 0.023);
-    if (hero) {
-      for (const s of [-1, 1]) {
-        stripe(face, "#ffcd5f", s * 0.031, 0.243, -0.285, 0.019, 0.08, 0.013);
-        oval(face, "#152f67", s * 0.116, 0.246, -0.261, 0.025, 0.025, 0.021);
-      }
-      stripe(face, "#ffcd5f", 0, 0.243, -0.285, 0.078, 0.018, 0.015);
-      stripe(face, "#f8ac33", -0.046, 0.151, -0.297, 0.029, 0.036, 0.011);
-    }
   } else if (style === "ponytail" || style === "bun") {
     oval(face, coat, 0, 0.152, -0.25, 0.17, 0.14, 0.13);
     oval(face, hair, 0, 0.17, -0.34, 0.226, 0.23, 0.209);
@@ -1151,17 +1118,9 @@ function student(i) {
   } else {
     for (let j = -1; j <= 1; j++) oval(face, hair, 0.1 * j, 0.228, 0.015, 0.21, 0.199, 0.38).rotation.z = -0.48;
   }
-  const charm = group(pack, -0.173, -0.064, -0.196);
-  if (hero) {
-    stripe(charm, dark, 0, -0.038, 0, 0.014, 0.082, 0.014);
-    oval(charm, "#ee5432", 0, -0.111, 0, 0.093, 0.091, 0.073);
-    oval(charm, cream, 0.017, -0.102, -0.031, 0.02, 0.02, 0.015);
-    stripe(charm, "#46b36a", 0.02, -0.068, 0, 0.057, 0.022, 0.027).rotation.z = 0.61;
-  }
   const actor = {
     g,
     pack,
-    charm,
     pelvis,
     upper,
     face,
@@ -1174,12 +1133,12 @@ function student(i) {
     step: 0,
     weight: 0,
   };
-  g.scale.setScalar(hero ? 1 : [0.93, 0.96, 1.01, 0.92, 0.99, 0.955, 0.97, 1.02][variant]);
+  g.scale.setScalar([0.93, 0.96, 1.01, 0.92, 0.99, 0.955, 0.97, 1.02][variant]);
   students.push(actor);
   return actor;
 }
 function pedestrians() {
-  player = student(-1);
+  wardrobe.equip();
   for (let i = 0; i < 28; i++) {
     const p = student(i);
     p.a = i < 16 ? ((i % 8) - 3.5) * 1.84 : 4.8 + (i % 5) * 1.13;

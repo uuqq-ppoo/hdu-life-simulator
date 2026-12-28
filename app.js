@@ -4,6 +4,9 @@ const $ = (s) => document.querySelector(s),
   panel = $("#panel"),
   audio = $("#music");
 const paths = {
+  shirt: "M8 3a4 4 0 0 0 8 0l6 3-2 6-3-1v10H7V11l-3 1-2-6z",
+  spin: "M3 10a9 9 0 0 1 16-4l2 3M21 4v5h-5M21 14a9 9 0 0 1-16 4l-2-3M3 20v-5h5",
+  dice: "M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3ZM8 8h.1M16 8h.1M8 16h.1M16 16h.1M12 12h.1",
   sprint:
     "M16 5a1.75 1.75 0 1 1 0-3.5A1.75 1.75 0 0 1 16 5ZM3 11l4-4 5 .5 4 4.5h5m-8-4-4 6 6 2 2 6M10 13l-4 6H2",
   up: "M12 19V4m-7 7 7-7 7 7M5 22h14",
@@ -67,9 +70,10 @@ function modal(title, html) {
 const intro = () =>
   modal(
     "漫游指南",
-    "<h3>在校园里走走</h3><p>拖动画面转动视角，点地面向前走。电脑用 WASD 或方向键移动，按住 Shift 跑，空格跳。手机把摇杆推到底就能跑，点右下角跳跃。</p><h3>校园跑酷</h3><p>按 P 选赛道，A / D 换道，空格跳栏。按 R 重跑，Esc 暂停。</p><h3>换个角度</h3><p>点底部按钮或按 V 切换第一、第三人称。第三人称可以绕着自己看，用滚轮或双指调整距离。按 Q、E 左右转，按 L 用鼠标自由环顾，Esc 释放鼠标。点“俯瞰”升到空中。点击地标可以直达，点指南针朝北，小房子带你回南门。</p><h3>分享给同学</h3><p>点击左上方的校区名显示二维码。拍照会保存一张不带按钮的风景图。</p><small>本作品为杭电回访母校活动创作。校园经艺术化建模，建筑比例与道路位置有所调整，仅供游览。</small>",
+    "<h3>在校园里走走</h3><p>拖动画面转动视角，点地面向前走。电脑用 WASD 或方向键移动，按住 Shift 跑，空格跳。手机把摇杆推到底就能跑，点右下角跳跃。</p><h3>换装</h3><p>按 C 或点左上角「换装」，选套装或自由搭配。拖动人物转身，保存后漫游和跑酷都会穿上新搭配。</p><h3>校园跑酷</h3><p>按 P 选赛道，A / D 换道，空格跳栏。按 R 重跑，Esc 暂停。</p><h3>换个角度</h3><p>点底部按钮或按 V 切换第一、第三人称。第三人称可以绕着自己看，用滚轮或双指调整距离。按 Q、E 左右转，按 L 用鼠标自由环顾，Esc 释放鼠标。点“俯瞰”升到空中。点击地标可以直达，点指南针朝北，小房子带你回南门。</p><h3>分享给同学</h3><p>点击左上方的校区名显示二维码。拍照会保存一张不带按钮的风景图。</p><small>本作品为杭电回访母校活动创作。校园经艺术化建模，建筑比例与道路位置有所调整，仅供游览。</small>",
   );
 $("#help").onclick = intro;
+$("#closetButton").onclick = wardrobe.open;
 $("#share").onclick = () =>
   modal(
     "杭电 · 下沙校区",
@@ -240,6 +244,8 @@ function moveStudents(dt, strideX, strideZ) {
   player.step += Math.min(distance * 4.5, dt * (run ? 14 : 10)) * (jumpState.y > 0 ? 0.16 : 1);
   pose(player, player.step, player.weight, run);
   athleticPose(player);
+  wardrobe.drape(player);
+  player.tail.rotation.x = 0.18 * Math.sin(player.step) * player.weight + jumpState.y * 0.23;
   for (const a of peds) {
     const { g, n, speed, t } = a;
     const pair = n >= 26;
@@ -262,6 +268,7 @@ function moveStudents(dt, strideX, strideZ) {
       camera.position.y > 2.5;
     if (race.active && Math.abs(g.position.x) < 6 && g.position.z > 12) g.visible = false;
   }
+  wardrobe.nearby(peds);
   drawStudents();
   castRunnerShadow();
 }
@@ -504,6 +511,10 @@ document.addEventListener("keydown", (e) => {
     if (!e.repeat) leap();
     return;
   }
+  if (k === "c" && !e.repeat) {
+    wardrobe.open();
+    return;
+  }
   if (k === "p" && !e.repeat) {
     raceMenu();
     return;
@@ -735,6 +746,11 @@ function animate(now) {
   const dt = clamp((now - last) / 1000, 0, race.active ? 0.22 : 0.07);
   last = now;
   clock += dt;
+  if (wardrobe.active) {
+    wardrobe.draw();
+    requestAnimationFrame(animate);
+    return;
+  }
   const prevX = point.x,
     prevZ = point.z,
     walking = !air && !travel;

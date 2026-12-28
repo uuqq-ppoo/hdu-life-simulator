@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#96dcff" />
     <title>杭电漫游 · 杭州电子科技大学下沙校区</title>
     <link rel="icon" href="plane.svg" />
-    <link rel="stylesheet" href="style.css?v=9" />
+    <link rel="stylesheet" href="style.css?v=10" />
   </head>
   <body>
     <canvas id="view" aria-label="下沙校区三维场景，拖动环顾，使用方向键移动"></canvas>
@@ -78,7 +78,12 @@
         <i data-icon="home"></i>
       </button>
     </aside>
-    <button id="run" title="校园跑酷 (P)"><i data-icon="sprint"></i>校园跑酷<kbd>P</kbd></button>
+    <div id="campusActions">
+      <button id="run" title="校园跑酷 (P)"><i data-icon="sprint"></i>校园跑酷<kbd>P</kbd></button
+      ><button class="glass" id="closetButton" title="我的衣柜 (C)">
+        <i data-icon="shirt"></i>换装<kbd>C</kbd>
+      </button>
+    </div>
     <button id="jump" aria-label="跳跃"><i data-icon="up"></i>跳</button>
     <section id="raceUI" aria-label="校园跑酷">
       <div id="scoreboard">
@@ -102,9 +107,10 @@
     <dialog id="panel" class="glass" aria-labelledby="heading"></dialog>
     <audio id="music" src="spring.m4a" preload="none" loop></audio>
     <script src="three.min.js"></script>
-    <script src="data.js?v=9"></script>
-    <script src="campus.js?v=9"></script>
-    <script src="parkour.js?v=9"></script>
-    <script src="app.js?v=9"></script>
+    <script src="data.js?v=10"></script>
+    <script src="campus.js?v=10"></script>
+    <script src="parkour.js?v=10"></script>
+    <script src="wardrobe.js?v=10"></script>
+    <script src="app.js?v=10"></script>
   </body>
 </html>
