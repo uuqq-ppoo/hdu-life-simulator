@@ -40,7 +40,7 @@ const rooms = (() => {
   };
   const roster = () => session?.people || [];
   const local = () => roster().find((p) => p.id === session.id);
-  const invite = () => (lan || publicPage + "?v=13") + "#room=" + session.code;
+  const invite = () => (lan || publicPage + "?v=14") + "#room=" + session.code;
 
   function show(message = "", code = pageCode()) {
     if (!ready || race.active) return;
@@ -142,8 +142,8 @@ const rooms = (() => {
     if (session !== s) return;
     if (!window.Peer || !window.RTCPeerConnection)
       return disconnect("当前浏览器不支持联机，请用系统浏览器、Chrome 或 Safari 打开。");
-    const hostId = "hdu13-" + s.code;
-    const peer = (s.peer = new Peer(s.owner ? hostId : "hdu13-g-" + token(18), { secure: true, debug: 0 }));
+    const hostId = "hdu14-" + s.code;
+    const peer = (s.peer = new Peer(s.owner ? hostId : "hdu14-g-" + token(18), { secure: true, debug: 0 }));
     const alive = () => session === s && s.peer === peer;
     let failed = false;
     const retry = () => {
@@ -930,7 +930,7 @@ const rooms = (() => {
         actor.g.position.add(raceOrigin());
         runPose(actor, p.state[9], p.state[10], p.state[11]);
       }
-      wardrobe.drape(actor);
+      wardrobe.drape(actor, !racing() && w < 0.09 && !a.j);
     }
   }
   function map(ctx) {

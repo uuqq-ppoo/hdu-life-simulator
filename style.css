@@ -1321,13 +1321,13 @@ dialog:has(#closet) .panelHead {
   isolation: isolate;
   border-radius: 20px;
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 75%, #f4f9ff 0%, #d5eeff 49%, #abceff 100%);
+  background: radial-gradient(ellipse at 50% 75%, #fff7ef 0%, #f6e1d4 50%, #e0c1ac 100%);
 }
 #fitting:before {
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(#598bc433 0.95px, transparent 1px) 0 0/14px 14px;
+  background: radial-gradient(#fff9 1.1px, transparent 1.4px) 0 0/21px 21px;
   mask-image: linear-gradient(160deg, #000, transparent 55%, #000);
 }
 #fitting:after {
@@ -1339,7 +1339,7 @@ dialog:has(#closet) .panelHead {
   left: 13.5%;
   border-radius: 50%;
   box-shadow:
-    0 6px 0 #b5d3ef,
+    0 6px 0 #d4b7a7,
     0 16px 24px #37577930;
   background: #ffffffdb;
   z-index: -1;
@@ -1428,8 +1428,8 @@ dialog:has(#closet) .panelHead {
 }
 .outfits {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
   align-content: center;
   min-height: 100%;
 }
@@ -1441,19 +1441,22 @@ dialog:has(#closet) .panelHead {
   background: var(--tile, #dfecff);
   border: 2px solid transparent;
 }
+.outfits button:first-child {
+  --tile: #f6decb;
+}
 .outfits button:nth-child(2) {
   --tile: #fce2e7;
 }
-.outfits button:nth-child(3) {
+.outfits button:nth-child(5) {
   --tile: #ffead5;
 }
-.outfits button:nth-child(4) {
+.outfits button:nth-child(6) {
   --tile: #d6f3ea;
 }
-.outfits button:nth-child(5) {
+.outfits button:nth-child(7) {
   --tile: #ece3fc;
 }
-.outfits button:nth-child(6) {
+.outfits button:nth-child(8) {
   --tile: #dae0f3;
 }
 .outfits canvas {

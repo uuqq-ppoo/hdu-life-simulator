@@ -305,7 +305,7 @@ function moveStudents(dt, strideX, strideZ) {
     runPose(player, race.slide, race.spin, race.flight);
   }
   player.tail.rotation.x = 0.18 * Math.sin(player.step) * player.weight + jumpState.y * 0.23;
-  wardrobe.drape(player);
+  wardrobe.drape(player, !race.active && !moving && player.weight < 0.09 && !jumpState.y && !jumpState.landing);
   for (const a of peds) {
     const { g, n, speed, t } = a;
     const pair = n >= 26;
