@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#96dcff" />
     <title>杭电漫游 · 杭州电子科技大学下沙校区</title>
     <link rel="icon" href="plane.svg" />
-    <link rel="stylesheet" href="style.css?v=11" />
+    <link rel="stylesheet" href="style.css?v=12" />
   </head>
   <body>
     <canvas id="view" aria-label="下沙校区三维场景，拖动环顾，使用方向键移动"></canvas>
@@ -37,7 +37,9 @@
         <button class="glass" id="audio" aria-label="开启音乐" title="开启音乐">
           <i data-icon="mute"></i>
         </button>
-        <button class="glass" id="help" title="操作说明" aria-label="操作说明"><i data-icon="help"></i></button>
+        <button class="glass" id="help" title="操作说明" aria-label="操作说明">
+          <i data-icon="help"></i>
+        </button>
         <button class="glass" id="full" title="全屏" aria-label="全屏"><i data-icon="full"></i></button>
       </div>
     </header>
@@ -89,6 +91,7 @@
     </div>
     <button id="jump" aria-label="跳跃"><i data-icon="up"></i>跳</button>
     <section id="raceUI" aria-label="校园跑酷">
+      <div id="warp"></div>
       <div id="scoreboard">
         <div><b id="runName"></b><span id="runTime"></span><b id="runStars"></b></div>
         <div id="progress"><div id="runFill"></div></div>
@@ -97,11 +100,13 @@
       <button id="pauseRun" class="glass" aria-label="暂停跑酷" title="暂停 (Esc)">
         <i data-icon="pause"></i>
       </button>
+      <div id="powerBar"></div>
       <div id="runTip"></div>
       <div id="runFeedback"></div>
       <div id="raceKeys">
         <button id="toLeft" aria-label="向左换道">← <kbd>A</kbd></button
         ><button id="toRight" aria-label="向右换道"><kbd>D</kbd> →</button
+        ><button id="slide">↓ 滑铲<kbd>S</kbd></button
         ><button id="hop"><i data-icon="up"></i>跳跃<kbd>空格</kbd></button>
       </div>
     </section>
@@ -110,12 +115,12 @@
     <dialog id="panel" class="glass" aria-labelledby="heading"></dialog>
     <audio id="music" src="spring.m4a" preload="none" loop></audio>
     <script src="three.min.js"></script>
-    <script src="data.js?v=11"></script>
-    <script src="campus.js?v=11"></script>
-    <script src="parkour.js?v=11"></script>
-    <script src="wardrobe.js?v=11"></script>
-    <script src="room-libs.js?v=11"></script>
-    <script src="rooms.js?v=11"></script>
-    <script src="app.js?v=11"></script>
+    <script src="data.js?v=12"></script>
+    <script src="campus.js?v=12"></script>
+    <script src="parkour.js?v=12"></script>
+    <script src="wardrobe.js?v=12"></script>
+    <script src="room-libs.js?v=12"></script>
+    <script src="rooms.js?v=12"></script>
+    <script src="app.js?v=12"></script>
   </body>
 </html>

@@ -112,7 +112,8 @@ $("#full").onclick = async () => {
 document.onfullscreenchange = () => {
   $("#full").innerHTML = icon(document.fullscreenElement ? "exit" : "full");
 };
-const entranceYaw = () => (innerWidth < innerHeight ? 0.395 : innerWidth / innerHeight < 1.52 ? 0.143 : 0.184);
+const entranceYaw = () =>
+  innerWidth < innerHeight ? 0.395 : innerWidth / innerHeight < 1.52 ? 0.143 : 0.184;
 let renderer,
   sky,
   light,
@@ -179,7 +180,8 @@ function updateCamera(dt) {
     backRay.set(pivot, boom);
     for (const bounds of cameraWalls) {
       if (bounds.containsPoint(pivot)) continue;
-      if (backRay.intersectBox(bounds, hit)) range = Math.min(range, Math.max(0, hit.distanceTo(pivot) - 0.08));
+      if (backRay.intersectBox(bounds, hit))
+        range = Math.min(range, Math.max(0, hit.distanceTo(pivot) - 0.08));
     }
     armLength = Math.min(range, armLength + (range - armLength) * (1 - Math.exp(-10 * dt)));
     camera.position.copy(pivot).addScaledVector(boom, armLength);
@@ -251,6 +253,10 @@ function moveStudents(dt, strideX, strideZ) {
   player.step += Math.min(distance * 4.5, dt * (run ? 14 : 10)) * (jumpState.y > 0 ? 0.16 : 1);
   pose(player, player.step, player.weight, run);
   athleticPose(player);
+  if (race.active) {
+    player.g.position.add(raceOrigin());
+    runPose(player, race.slide, race.spin, race.flight);
+  }
   wardrobe.drape(player);
   player.tail.rotation.x = 0.18 * Math.sin(player.step) * player.weight + jumpState.y * 0.23;
   for (const a of peds) {
@@ -277,7 +283,8 @@ function moveStudents(dt, strideX, strideZ) {
   }
   wardrobe.nearby(peds);
   drawStudents();
-  castRunnerShadow();
+  if (race.active && raceOrigin().y) runnerShadow.visible = false;
+  else castRunnerShadow();
 }
 
 const point = new V(-8, eyeHeight, 160),
@@ -508,7 +515,9 @@ document.addEventListener("keydown", (e) => {
   if (panel.open || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (race.active) {
-    if (["escape", "r", "a", "d", "w", "arrowleft", "arrowright", "arrowup", " "].includes(k)) {
+    if (
+      ["escape", "r", "a", "d", "w", "s", "arrowdown", "arrowleft", "arrowright", "arrowup", " "].includes(k)
+    ) {
       e.preventDefault();
       if (!e.repeat) raceInput(k);
     }
@@ -577,7 +586,10 @@ view.onpointerup = (e) => {
   touch.delete(e.pointerId);
   if (!p || p.m > 7 || document.pointerLockElement === view) return;
   const ray = new T.Raycaster();
-  ray.setFromCamera(new T.Vector2((2 * e.clientX) / innerWidth - 1, 1 - (2 * e.clientY) / innerHeight), camera);
+  ray.setFromCamera(
+    new T.Vector2((2 * e.clientX) / innerWidth - 1, 1 - (2 * e.clientY) / innerHeight),
+    camera,
+  );
   const end = ray.ray.intersectPlane(new T.Plane(new V(0, 1, 0), 0), new V());
   if (!end || Math.abs(end.x) > 160 || Math.abs(end.z) > 200) return;
   if (air) {
@@ -661,6 +673,7 @@ function motion(dt) {
 }
 function life() {
   sky.dome.position.copy(point);
+  if (race.active) sky.dome.position.add(raceOrigin());
   springWind(clock);
 
   waterUniforms.time.value = clock;
@@ -671,7 +684,9 @@ function life() {
       31 + 9 * Math.sin(i * 56) + 2 * Math.cos(clock * 0.5 + i),
       54 + 16 * Math.sin(i * 31) + i * 4,
     );
-    b.children.forEach((wing, s) => (wing.rotation.z = (s ? 1 : -1) * (0.33 + Math.sin(clock * 5 + i) * 0.3)));
+    b.children.forEach(
+      (wing, s) => (wing.rotation.z = (s ? 1 : -1) * (0.33 + Math.sin(clock * 5 + i) * 0.3)),
+    );
   });
 }
 const placeGroups = [
@@ -931,7 +946,9 @@ function shopDirectory(c, list, search, filter) {
           ? "教超 教育超市 超市"
           : "";
     const zone = s.site.pin[3] < -105 ? "生活区" : "教学区";
-    return (!filter || s.site === filter) && match(s.name, s.nearby ? "" : s.type, s.site.name, aliases, zone);
+    return (
+      (!filter || s.site === filter) && match(s.name, s.nearby ? "" : s.type, s.site.name, aliases, zone)
+    );
   });
   const others = filter
     ? []

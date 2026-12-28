@@ -9,6 +9,17 @@ function sprinting() {
 }
 function leap() {
   if (!ready || travel || air || panel.open || (race.active && race.phase !== "run")) return;
+  if (race.active) {
+    if (race.flight) return;
+    race.slide = 0;
+    if ((jumpState.y > 0 || jumpState.velocity > 0) && !race.extra) {
+      jumpState.velocity = jumpState.y < 0.9 ? 11 : 9;
+      race.extra = true;
+      race.spin = 0.52;
+      jumpState.queued = 0;
+      return;
+    }
+  }
   const j = jumpState;
   if (j.y > 0 || j.velocity > 0) {
     if (j.velocity < 0 && j.y < 0.85) j.queued = 0.13;
@@ -62,64 +73,175 @@ function athleticPose(a) {
   a.shadow.scale.set(1.38 - 0.24 * j.y, 0.8, 0.95 - 0.16 * j.y);
 }
 
+// One set of reusable gates and obstacles moves between 150 m campus sections.
 const laneWidth = 3.4,
-  startZ = 171;
-// Each row gives the distance from the start and the three lanes seen by the runner.
-// # = high barrier, ^ = hurdle, * = star on a clear lane. A jumping star sits above each hurdle.
+  startZ = 171,
+  sectorLength = 150;
 const courses = [
+  { name: "南门出发", length: 300, pace: 8.2, ramp: 2.3, desc: "2 段 · 约 32 秒 · 熟悉动作" },
+  { name: "环校挑战", length: 1200, pace: 9, ramp: 4.6, desc: "8 段 · 约 1 分 48 秒 · 逐段加速" },
   {
-    name: "南门热身",
-    length: 60,
-    pace: 6.8,
-    rows: [
-      [6, ".*."],
-      [14, "^^^"],
-      [21, "..*"],
-      [26, "##*"],
-      [33, "..*"],
-      [39, "^^^"],
-      [46, ".*."],
-      [51, "#*#"],
-      [56, ".*."],
-    ],
-  },
-  {
-    name: "问鼎冲刺",
-    length: 150,
-    pace: 8.4,
-    rows: [
-      [6, ".*."],
-      [14, "^^^"],
-      [20, "*.."],
-      [25, "*##"],
-      [31, "*.."],
-      [36, "^##"],
-      [43, ".*."],
-      [48, "#*#"],
-      [54, "..*"],
-      [60, "##^"],
-      [66, "..*"],
-      [72, "^^^"],
-      [79, ".*."],
-      [84, "#*#"],
-      [91, "*.."],
-      [96, "*##"],
-      [101, "*.."],
-      [106, "^##"],
-      [112, ".*."],
-      [117, "#^#"],
-      [123, "..*"],
-      [128, "##*"],
-      [133, "..*"],
-      [139, "^^^"],
-      [145, ".*."],
-    ],
+    name: "无尽追星",
+    length: Infinity,
+    pace: 9,
+    ramp: 6,
+    desc: "单人 · 三次失误结束，挑战最远距离",
+    endless: true,
   },
 ];
-const race = { active: false, phase: "idle", models: [], records: [], posts: new T.Group() };
+const runStages = [
+  ["南门大道", 0, 0, 0, null],
+  ["月雅湖", 73, 18, -30, 1],
+  ["东田径场", 115, 24, -100, 0],
+  ["生活区", -42, 32, -189, 2],
+  ["体育馆", -108, 34, -110, 1],
+  ["樱花大道", -12, 19, -16, 0],
+  ["求新楼", 132, 30, -38, 2],
+  ["问鼎广场", 0, 0, 0, 1],
+];
+const boosts = {
+  S: ["护盾", "#1adfcb", "挡一次碰撞"],
+  M: ["磁铁", "#ff5f87", "全道吸星 7 秒"],
+  X: ["双倍", "#ffbc27", "收星翻倍 7 秒"],
+  F: ["飞翼", "#9167ff", "飞越障碍 4 秒"],
+};
+const race = { active: false, phase: "idle", records: [], posts: new T.Group() };
+const campusOrigin = new V();
+const raceOrigin = () => (race.active ? race.model.root.position : campusOrigin);
+function runningSpeed(c, d) {
+  return c.pace + c.ramp * Math.min(1, d / (c.endless ? 1350 : c.length));
+}
+function courseDuration(c) {
+  return (c.length * Math.log1p(c.ramp / c.pace)) / c.ramp;
+}
+// A fixed schedule gives every entrant the same items. Endless patterns use a per-run seed.
+function sectionRows(r, n) {
+  let seed = (r.seed + 167 * n + 37) % 2147483647 || 1;
+  const draw = (k) => Math.floor(((seed = (seed * 48271) % 2147483647) / 2147483647) * k);
+  const line = (lane, mark) => [0, 1, 2].map((i) => (i === lane ? mark : ".")).join("");
+  const rows = [];
+  let path = 1;
+  const stage = n + (r.id === 0 ? 0 : 1);
+  const intervals = stage < 2 ? 15 : stage < 5 ? 13 : 12;
+  const count = Math.floor(126 / intervals) + 1;
+  const easy = ["^^^", "vvv", "##*", "^##", "!!!", "#*#", "#v#", "^^^", "*##"];
+  const deck = [
+    "^^^",
+    "vvv",
+    "!!!",
+    "#*#",
+    "*##",
+    "##*",
+    "^#v",
+    "v#^",
+    "^v^",
+    "v^v",
+    "#!#",
+    "#v#",
+    "^^#",
+    "#vv",
+    "!#*",
+    "*#!",
+  ];
+  let previous = "";
+  for (let i = 0; i < count; i++) {
+    const d = 14 + i * intervals;
+    let pattern;
+    if (n === 0 && i < (r.route.endless ? 2 : easy.length)) pattern = easy[i];
+    else {
+      do pattern = deck[draw(stage < 2 ? 10 : deck.length)];
+      while (pattern === previous);
+    }
+    previous = pattern;
+    const clear = [0, 1, 2].filter((j) => pattern[j] !== "#");
+    path = clear.includes(path) && draw(3) ? path : clear[draw(clear.length)];
+    // Stars lead into safe lanes, pickups sit between challenges.
+    let pickup = "";
+    if (i === 0) {
+      pickup = "SMXF"[n % 4];
+      if (n === 0) path = 1;
+    }
+    if (i === 3) pickup = "MXFS"[n % 4];
+    if (i === 6) pickup = "XFSM"[n % 4];
+    if (i === count - 1) pickup = "FSMX"[n % 4];
+    const gap = i === 0 ? 14 : intervals;
+    if (!pickup) rows.push([d - gap * 0.68, line(path, "*")]);
+    rows.push([d - gap * 0.43, line(path, pickup || "*")], [d, pattern]);
+  }
+  rows.push([145, line(path, "*")]);
+  return rows;
+}
+function stageAt(r, n) {
+  const model = r.model;
+  r.section = n;
+  const index = n % runStages.length;
+  const [place, x, y, z, day] = runStages[index];
+  model.root.position.set(x, y, z);
+  model.bridge.visible = !!y;
+  if (dayIndex !== (day ?? r.back.day)) timeOfDay(day ?? r.back.day);
+  const last = (n + 1) * sectorLength === r.route.length;
+  model.finish.visible = last;
+  model.portal.visible = !last;
+  for (const old of model.rows) {
+    old.group.visible = false;
+    old.used = false;
+  }
+  model.rows = sectionRows(r, n).map(([d, pattern]) => {
+    const row = model.getRow(pattern);
+    row.d = n * sectorLength + d;
+    row.group.position.set(0, 0, startZ - d);
+    row.passed = false;
+    row.used = true;
+    return row;
+  });
+
+  r.cursor = 0;
+  r.place = place;
+  r.flash = n ? 0.38 : 0;
+  if (n) r.priority = 0.85;
+  if (n) feedback("第 " + (n + 1) + " 段 · " + place, false);
+}
+function slide() {
+  const r = race;
+  if (panel.open || r.phase !== "run" || r.flight > 0 || r.slide > 0) return;
+  if (jumpState.y > 0) jumpState.velocity = -21;
+  r.slide = 0.83;
+  r.spin = 0;
+}
+function slidePose(a, t) {
+  if (!t) return;
+  const blend = smooth(clamp(Math.min(t, 0.83 - t) / 0.11, 0, 1));
+  const mix = (v, dest) => v + (dest - v) * blend;
+  a.pelvis.position.y = mix(a.pelvis.position.y, 0.33);
+  a.upper.rotation.x = mix(a.upper.rotation.x, -1.06);
+  a.face.rotation.x = mix(a.face.rotation.x, 0.68);
+  for (const { hip, knee, ankle, s } of a.legs) {
+    hip.rotation.x = mix(hip.rotation.x, s === 1 ? -1.44 : -2.18);
+    knee.rotation.x = mix(knee.rotation.x, s === 1 ? 0.22 : 1.75);
+    ankle.rotation.x = mix(ankle.rotation.x, 0.52);
+  }
+  for (const { shoulder, elbow, s } of a.arms) {
+    shoulder.rotation.z = mix(shoulder.rotation.z, 0.65 * s);
+    shoulder.rotation.x = mix(shoulder.rotation.x, 0.69);
+    elbow.rotation.x = mix(elbow.rotation.x, -0.4);
+  }
+}
+function runPose(a, slideTime, spinTime, flight) {
+  slidePose(a, slideTime);
+  if (spinTime > 0) a.g.rotation.y += tau * smooth(1 - spinTime / 0.52);
+  if (flight) {
+    a.upper.rotation.x = 0.48;
+    for (const { shoulder, elbow, s } of a.arms) {
+      shoulder.rotation.z = 1.44 * s;
+      shoulder.rotation.x = 0.06;
+      elbow.rotation.x = -0.16;
+    }
+  }
+}
+
 function bestTime(id) {
   try {
-    return Number(localStorage.getItem("hdu.run.v1." + id)) || race.records[id] || 0;
+    return Number(localStorage.getItem("hdu.run.v2." + id)) || race.records[id] || 0;
   } catch {
     return race.records[id] || 0;
   }
@@ -129,13 +251,18 @@ function raceMenu() {
   if (!ready || race.active) return;
   modal(
     "校园跑酷",
-    `<div class="runMenu"><p>选一条路线，倒数结束后自动起跑。</p>
-  ${courses.map((c, i) => `<button class="route" data-race="${i}"><span><strong>${c.name}</strong> · ${c.length} 米<small>${bestTime(i) ? "本机最佳 " + bestTime(i).toFixed(2) + " 秒" : i ? "穿过校门，冲向问鼎广场" : "直道练习，先试试跨栏"}</small></span>${icon("arrow")}</button>`).join("")}
-  <div class="runRules"><b>跳过橙栏</b><b>绕开蓝墙</b><b>收集金星</b></div>
-  <p>按 A / D 或 ← → 换道，空格起跳。手机直接点屏幕下方的按钮。</p><small>每颗星减 0.2 秒，碰到障碍加 2 秒。比比谁用时最短。</small></div>`,
+    `<div class="runMenu"><div class="courseList">
+  ${courses.map((c, i) => `<button class="route" data-race="${i}"><span><strong>${c.name}</strong> · ${c.endless ? "∞" : c.length + " 米"}<small>${c.desc}${bestTime(i) ? "　最佳 " + (c.endless ? bestTime(i) + " m" : bestTime(i).toFixed(2) + " s") : ""}</small></span>${icon("arrow")}</button>`).join("")}
+  </div><div class="runRules"><b>橙栏跳跃</b><b>蓝墙换道</b><b>紫门滑铲</b><b>红栏双跳</b></div>
+  <p>手机上下左右滑动或点按。电脑用方向键，连按两次空格二段跳，按 S 快速落地滑铲。</p>
+  <div class="boostGuide">${Object.values(boosts)
+    .map(([title, color, info]) => `<span><b style="border-color:${color}">${title}</b>${info}</span>`)
+    .join("")}</div>
+  <small>自动起跑，沿途捡道具。计时赛每颗星减 0.2 秒，碰撞加 2 秒。</small></div>`,
   );
   panel.querySelectorAll("[data-race]").forEach((b) => (b.onclick = () => startRace(+b.dataset.race)));
 }
+
 function raceDialog(title, body, commands) {
   modal(
     title,
@@ -149,11 +276,11 @@ function raceDialog(title, body, commands) {
 function startRace(id, match = null) {
   if (!race.active) {
     clearGoal();
-    race.back = { pos: point.clone(), yaw, pitch, third, air, heading, fov };
+    race.back = { pos: point.clone(), yaw, pitch, third, air, heading, fov, day: dayIndex };
     if (!air) race.back.pos.y = eyeHeight;
   } else race.model.root.visible = false;
   const route = courses[id];
-  const model = (race.models[id] ??= buildTrack(route));
+  const model = (race.model ??= buildTrack());
   Object.assign(race, {
     active: true,
     match,
@@ -171,13 +298,23 @@ function startRace(id, match = null) {
     burst: 0,
     shake: 0,
     combo: 0,
+    longest: 0,
+
+    priority: 0,
+    flash: 0,
+    slide: 0,
+    spin: 0,
+    extra: false,
+    shield: false,
+    magnet: 0,
+    double: 0,
+    flight: 0,
+    grace: 0,
+    speed: route.pace,
+    seed: route.endless ? Math.floor(Math.random() * 1e9) : 4507 + id * 53,
   });
   model.root.visible = true;
-  model.rows.forEach((r) => {
-    r.passed = false;
-    r.group.visible = true;
-    r.group.position.y = 0;
-  });
+  stageAt(race, 0);
   model.spark.visible = false;
   race.posts.visible = false;
   light.shadow.needsUpdate = true;
@@ -211,6 +348,7 @@ function leaveRace() {
   race.model.root.visible = false;
   race.posts.visible = true;
   light.shadow.needsUpdate = true;
+  if (dayIndex !== back.day) timeOfDay(back.day);
   point.copy(back.pos);
   ({ yaw, pitch, third, heading, fov } = back);
   stopMoving();
@@ -243,26 +381,34 @@ function resumeRace() {
 function finishRace() {
   const r = race,
     best = bestTime(r.id),
-    final = +(r.time + r.hits * 2 - r.stars * 0.2).toFixed(2);
+    final = r.route.endless
+      ? Math.floor(r.dist)
+      : +(courseDuration(r.route) + r.hits * 2 - r.stars * 0.2).toFixed(2);
   r.phase = "end";
   if (r.match) {
     rooms.finish();
     return;
   }
-  const record = !best || final < best;
+  const record = !best || (r.route.endless ? final > best : final < best);
   if (record) {
     r.records[r.id] = final;
     try {
-      localStorage.setItem("hdu.run.v1." + r.id, String(final));
+      localStorage.setItem("hdu.run.v2." + r.id, String(final));
     } catch {}
   }
   raceDialog(
-    r.route.name + " · 完赛",
-    `<div class="result"><strong>${final.toFixed(2)}</strong> 秒<br>${record ? (best ? "刷新本机纪录！" : "本机首个成绩") : "本机最佳 " + best.toFixed(2) + " 秒"}</div>
-  <p>实际用时 ${r.time.toFixed(2)} 秒<br>收集 ${r.stars} / ${r.model.rows.length} 颗星，减 ${(r.stars * 0.2).toFixed(1)} 秒<br>碰撞 ${r.hits} 次，加 ${r.hits * 2} 秒</p>`,
+    r.route.name + " · " + (r.route.endless ? "挑战结束" : "完赛"),
+    `<div class="result"><strong>${r.route.endless ? final : final.toFixed(2)}</strong> ${r.route.endless ? "米" : "秒"}<br>${record ? "本机新纪录" : "本机最佳 " + (r.route.endless ? best + " 米" : best.toFixed(2) + " 秒")}</div>
+    <p>用时 ${r.time.toFixed(2)} 秒 · 最长 ${r.longest} 连星<br>★ ${r.stars} 颗${r.route.endless ? "" : "（减 " + (r.stars * 0.2).toFixed(1) + " 秒）"} · 碰撞 ${r.hits} 次${r.route.endless ? "" : "（加 " + r.hits * 2 + " 秒）"}</p>`,
     [
       ["再跑一次", () => startRace(r.id)],
-      [r.id ? "南门热身" : "挑战长线", () => startRace(1 - r.id)],
+      [
+        "选赛道",
+        () => {
+          leaveRace();
+          raceMenu();
+        },
+      ],
       ["返回校园", leaveRace],
     ],
   );
@@ -273,6 +419,7 @@ function lane(dir) {
 }
 function raceInput(k) {
   if (k === "escape") pauseRace();
+  if (["s", "arrowdown"].includes(k)) slide();
   if (k === "r" && !race.match) startRace(race.id);
   if (["a", "arrowleft"].includes(k)) lane(-1);
   if (["d", "arrowright"].includes(k)) lane(1);
@@ -280,10 +427,33 @@ function raceInput(k) {
 }
 function initRun() {
   $("#run").onclick = raceMenu;
+  let swipe;
+  view.addEventListener("pointerdown", (e) => {
+    if (!race.active || race.phase !== "run" || panel.open) return;
+    view.setPointerCapture(e.pointerId);
+    swipe = { x: e.clientX, y: e.clientY, id: e.pointerId };
+  });
+  const gesture = (e) => {
+    if (!swipe || swipe.id !== e.pointerId || !race.active || panel.open) return;
+    const dx = e.clientX - swipe.x,
+      dy = e.clientY - swipe.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 25) return;
+    swipe = null;
+    if (Math.abs(dx) > Math.abs(dy)) lane(Math.sign(dx));
+    else if (dy < 0) leap();
+    else slide();
+  };
+  view.addEventListener("pointermove", gesture);
+  view.addEventListener("pointerup", (e) => {
+    gesture(e);
+    swipe = null;
+  });
+  view.addEventListener("pointercancel", () => (swipe = null));
   $("#pauseRun").onclick = pauseRace;
   for (const [id, action] of [
     ["jump", leap],
     ["hop", leap],
+    ["slide", slide],
     ["toLeft", () => lane(-1)],
     ["toRight", () => lane(1)],
   ]) {
@@ -318,9 +488,10 @@ function raceCamera() {
   camera.fov = a < 0.88 ? 71 : 60;
   camera.position.set(
     point.x * 0.36 + Math.sin(clock * 64) * r.shake * 0.18,
-    3.65 + jumpState.y * 0.28,
+    3.65 + jumpState.y * 0.51,
     point.z + distance,
   );
+  camera.position.add(raceOrigin());
   camera.rotation.set(-0.219, 0, 0);
   player.g.visible = true;
   camera.updateProjectionMatrix();
@@ -330,51 +501,108 @@ function feedback(message, hit) {
   const el = $("#runFeedback");
   el.textContent = message;
   el.classList.toggle("crash", hit);
-  race.cue = 0.69;
+  race.cue = 1.05;
+}
+function collect(kind) {
+  const r = race;
+  if (kind === "M") r.magnet = 7;
+  if (kind === "X") r.double = 7;
+  if (kind === "S") r.shield = true;
+  if (kind === "F") {
+    r.lift = jumpState.y;
+    r.flight = 4;
+    r.slide = r.spin = 0;
+    jumpState.velocity = 0;
+  }
+  feedback(boosts[kind][0] + " · " + boosts[kind][2], false);
+  r.priority = 1;
 }
 function passRow(row) {
   const r = race;
   row.passed = true;
-  const x = point.x / laneWidth;
-  // Test the whole width of the player, including during a lane change.
-  const crash = [...row.pattern].some(
-    (block, i) => Math.abs(x - (i - 1)) < 0.525 && (block === "#" || (block === "^" && jumpState.y < 0.79)),
-  );
+  r.cursor++;
+  const x = point.x / laneWidth,
+    index = Math.round(x) + 1;
+  const kind = row.pattern[index];
+  const aligned = Math.abs(x - index + 1) < 0.4;
+  const crash =
+    !r.flight &&
+    !r.grace &&
+    [...row.pattern].some(
+      (block, i) =>
+        Math.abs(x - i + 1) < 0.525 &&
+        (block === "#" ||
+          (block === "^" && jumpState.y < 0.79) ||
+          (block === "!" && jumpState.y < 2.12) ||
+          (block === "v" && (!r.slide || jumpState.y > 0.1))),
+    );
   if (crash) {
-    r.hits++;
-    r.combo = 0;
-    r.shake = 1;
-    feedback("碰撞  +2 秒", true);
+    r.priority = 0;
+    if (r.shield) {
+      r.shield = false;
+      feedback("护盾挡住了碰撞", false);
+    } else {
+      r.hits++;
+      r.combo = 0;
+      r.shake = 1;
+      feedback(r.route.endless ? "碰撞 · 剩 " + (3 - r.hits) + " 次机会" : "碰撞  +2 秒", true);
+    }
+    r.priority = 0.55;
     return;
   }
-  const index = Math.round(x) + 1;
-  if (Math.abs(x - index + 1) < 0.36 && "*^".includes(row.pattern[index])) {
-    r.stars++;
+  if (/[SMXF]/.test(row.pattern)) {
+    if (aligned && boosts[kind]) collect(kind);
+    else return;
+  } else if (r.flight || r.magnet || (aligned && "*^!v".includes(kind))) {
+    const amount = r.double ? 2 : 1;
+    r.stars += amount;
     r.combo++;
-    feedback((r.combo > 1 ? r.combo + " 连星  " : "★  ") + "−0.2 秒", false);
-    r.model.spark.position.set(point.x, 1 + jumpState.y, point.z);
-    r.burst = 0.44;
-  } else r.combo = 0;
+    r.longest = Math.max(r.combo, r.longest);
+    if (r.priority <= 0)
+      feedback(
+        (r.combo > 1 ? r.combo + " 连星  " : "") +
+          (r.route.endless ? "★ +" + amount : "−" + (amount * 0.2).toFixed(1) + " 秒"),
+        false,
+      );
+  } else {
+    r.combo = 0;
+    return;
+  }
+  r.model.spark.position.set(point.x, 1 + jumpState.y, point.z);
+  r.burst = 0.44;
 }
 function raceHUD() {
-  const r = race;
-  $("#runTime").textContent = r.time.toFixed(2) + " s";
-  $("#runDist").textContent = Math.floor(r.dist) + " / " + r.route.length + " m";
+  const r = race,
+    endless = r.route.endless;
+  $("#runTime").textContent = r.time.toFixed(1) + " s";
+  $("#runDist").textContent =
+    r.place + " · " + Math.floor(r.dist) + (endless ? "" : " / " + r.route.length) + " m";
   $("#runStars").textContent = "★ " + r.stars;
-  $("#runHits").textContent = "碰撞 " + r.hits;
-  $("#runFill").style.transform = "scaleX(" + r.dist / r.route.length + ")";
-  const next = r.model.rows.find((row) => !row.passed && /[#^]/.test(row.pattern));
+  $("#runHits").textContent = endless ? "♥".repeat(Math.max(0, 3 - r.hits)) : "碰撞 " + r.hits;
+  $("#runFill").style.transform =
+    "scaleX(" + (endless ? (r.dist % 150) / 150 : r.dist / r.route.length) + ")";
+  const next = r.model.rows.find((row) => !row.passed && /[#^!v]/.test(row.pattern));
   let tip = "";
   if (r.phase === "count") tip = Math.ceil(r.count);
-  else if (next) {
-    const gap = next.d - r.dist,
-      dest = next.pattern.indexOf("#") < 0 ? null : next.pattern.search(/[^#]/) - 1;
-    const blockedLane = dest !== null && r.target !== dest;
-    if (gap < 10 && blockedLane) tip = dest < r.target ? "← 向左换道" : "向右换道 →";
-    else if (next.pattern.includes("^") && gap > 0 && gap < r.speed * 0.66 && jumpState.y === 0) tip = "↑ 跳！";
+  else if (next && !r.flight) {
+    const gap = (next.d - r.dist) / r.speed;
+    const kind = next.pattern[r.target + 1];
+    if (kind === "#" && gap < 1.13)
+      tip = next.pattern.search(/[^#]/) < r.target + 1 ? "← 向左换道" : "向右换道 →";
+    else if (kind === "^" && gap < 0.69 && !jumpState.y) tip = "↑ 跳跃";
+    else if (kind === "!" && gap < 0.93 && !r.extra) tip = jumpState.y ? "↑ 再跳一次" : "↑ ↑ 二段跳";
+    else if (kind === "v" && gap < 0.7 && !r.slide) tip = "↓ 滑铲";
   }
   $("#runTip").textContent = tip;
   $("#runTip").classList.toggle("count", r.phase === "count");
+  $("#warp").style.opacity = r.flash / 0.38;
+  const active = [
+    r.shield ? "护盾" : null,
+    r.magnet ? "磁铁 " + Math.ceil(r.magnet) + "s" : null,
+    r.double ? "双倍 " + Math.ceil(r.double) + "s" : null,
+    r.flight ? "飞翼 " + Math.ceil(r.flight) + "s" : null,
+  ].filter(Boolean);
+  $("#powerBar").textContent = active.join("　");
 }
 function updateRace(dt) {
   const r = race;
@@ -387,44 +615,54 @@ function updateRace(dt) {
       return;
     }
     r.phase = "run";
-    r.speed = r.route.pace;
-    dt = clamp(elapsed - r.time, 0, 20);
+    dt = clamp(elapsed - r.time, 0, courseDuration(r.route) + 1);
   }
   const elapsed = dt;
   if (r.phase === "count") {
     r.count -= dt;
-    if (r.count <= 0) {
-      r.phase = "run";
-      r.speed = r.route.pace;
-    }
+    if (r.count <= 0) r.phase = "run";
     raceHUD();
     return;
   }
-  // Substep to each crossing, so jumping and lane checks also work on slower displays.
-  while (dt > 0 && r.dist < r.route.length) {
-    const next = r.model.rows.find((row) => !row.passed);
-    r.speed = r.route.pace + (1.45 * r.dist) / r.route.length;
-    const stop = next?.d ?? r.route.length;
+  // Substep at obstacles and gates, even if a phone briefly stops rendering.
+  const lost = () => r.route.endless && r.hits >= 3;
+  while (dt > 0 && r.dist < r.route.length && !lost()) {
+    const next = r.model.rows[r.cursor];
+    const stop = next?.d ?? (r.section + 1) * sectorLength;
+    r.speed = runningSpeed(r.route, r.dist);
     const step = Math.min(dt, 1 / 120, (stop - r.dist) / r.speed);
-    r.time += step;
     dt -= step;
-    const delta = laneWidth * r.target - point.x;
-    point.x += clamp(delta, -step * 13, step * 13);
+    r.time += step;
+    point.x += clamp(laneWidth * r.target - point.x, -step * 15, step * 15);
     r.dist += step * r.speed;
-    point.z = startZ - r.dist;
-    airborne(step);
+    point.z = startZ - (r.dist - r.section * sectorLength);
+    for (const k of ["slide", "spin", "magnet", "double", "priority", "flash", "grace"])
+      r[k] = Math.max(0, r[k] - step);
+    if (r.flight) {
+      r.flight = Math.max(0, r.flight - step);
+      const h = smooth(Math.min(1, (4 - r.flight) / 0.36, r.flight / 0.38));
+      jumpState.y = (r.flight > 3.64 ? r.lift * (1 - h) : 0) + h * (3.6 + 0.12 * Math.sin(r.time * 6));
+      if (!r.flight) r.grace = 0.68;
+      jumpState.velocity = 0;
+      point.y = eyeHeight + jumpState.y;
+    } else airborne(step);
+    if (jumpState.y === 0 && !jumpState.velocity) r.extra = false;
     if (stop - r.dist < 1e-7) {
       r.dist = stop;
       if (next) passRow(next);
+      else if (stop < r.route.length) {
+        stageAt(r, r.section + 1);
+        point.z = startZ;
+      }
     }
   }
   r.shake = Math.max(0, r.shake - elapsed * 3);
   animateTrack(r, elapsed);
   raceHUD();
-  if (r.dist >= r.route.length) finishRace();
+  if (lost() || r.dist >= r.route.length) finishRace();
 }
 
-function buildTrack(route) {
+function buildTrack() {
   const root = new T.Group(),
     rows = [],
     spark = new T.Group();
@@ -433,12 +671,80 @@ function buildTrack(route) {
     orange = "#ff5428",
     ice = "#f6fcff",
     gold = "#ffd333";
-  const finish = startZ - route.length;
+  // Floating boardwalk above the campus. The lap gate masks the jump between rooftops.
+  const bridge = new T.Group(),
+    portal = new T.Group(),
+    finishSign = new T.Group();
+  root.add(bridge, portal, finishSign);
+  for (let j = -4; j < 61; j++) {
+    const z = startZ - 2.5 * j;
+    box(0, -0.17, z, 11.2, 0.48, 2.499, j % 2 ? "#536aa1" : "#607aad");
+    box(0, 0.078, z + 1.23, 10.3, 0.009, 0.048, "#92accc");
+    for (const s of [-1, 1]) {
+      box(s * 5.64, 0.3, z, 0.21, 0.6, 2.51, navy);
+      put("glow", s * 5.64, 0.62, z, 0.2, 0.075, 2.51, "#57efff");
+      if (j % 4 === 0) {
+        box(6.24 * s, 1.32, z, 0.22, 2.64, 0.24, navy);
+        put("glow", 6.24 * s, 2.22, z, 0.26, 0.84, 0.28, "#ffe988");
+        bar(new V(s * 5.76, 0.08, z), new V(s * 6.24, 1.44, z), 0.13, blue);
+      }
+      if (j % 8 === 0) {
+        for (let k = 0; k < 3; k++) {
+          const a = z + k * 0.7;
+          bar(new V(4.9 * s, 0.091, a + 0.29), new V(4.57 * s, 0.091, a), 0.046, "#65ffff");
+          bar(new V(4.26 * s, 0.091, a + 0.29), new V(4.57 * s, 0.091, a), 0.046, "#65ffff");
+        }
+      }
+    }
+  }
+  flush(bridge);
+  const finish = startZ - sectorLength;
+  for (let j = 0; j < 3; j++) {
+    const z = finish + j * 1.6;
+    for (const s of [-1, 1]) {
+      box(5.46 * s, 3, z, 0.45, 6, 0.5, navy);
+      put("glow", 5.22 * s, 3, z, 0.074, 6, 0.5, j === 1 ? "#fff2ad" : "#47f6ff");
+      bar(new V(s * 5.4, 4.26, z), new V(s * 3.6, 6, z), 0.4, blue);
+    }
+    box(0, 6, z, 11.4, 0.53, 0.51, blue);
+    put("glow", 0, 5.75, z, 10.8, 0.066, 0.54, "#7cffff");
+  }
+  for (let i = 0; i < 6; i++) {
+    const z = finish + 1 + i * 1.1;
+    for (const s of [-1, 1]) bar(new V(s * 1.22, 0.12, z + 0.42), new V(0, 0.12, z), 0.07, "#90ffff");
+  }
+  flush(portal);
+  const veil = new T.Mesh(
+    new T.PlaneGeometry(10.42, 5.66),
+    new T.MeshBasicMaterial({
+      map: canvasTex(512, 320, (g, w, h) => {
+        const grad = g.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, "#2456f5");
+        grad.addColorStop(0.62, "#69eaff");
+        grad.addColorStop(1, "#e6fcff");
+        g.fillStyle = grad;
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = "white";
+        g.textAlign = "center";
+        g.font = "italic 900 41px Arial";
+        g.fillText("HDU  /  NEXT", 256, 100);
+        g.font = "bold 48px Arial";
+        g.fillText("»  »  »", 256, 176);
+      }),
+      transparent: true,
+      opacity: 0.91,
+    }),
+  );
+  veil.position.set(0, 2.91, finish);
+  portal.add(veil);
+  box(0, -0.18, finish - 5, 11.2, 0.49, 10.1, navy);
+  flush(finishSign);
+
   // Tape and dashed lane lines lie just above the stone paving.
   for (const s of [-1, 1]) {
-    box(s * 5.17, 0.087, startZ - route.length / 2, 0.23, 0.013, route.length + 7, blue);
-    box(s * 5.36, 0.087, startZ - route.length / 2, 0.064, 0.013, route.length + 7, ice);
-    for (let d = -3; d < route.length; d += 3) {
+    box(s * 5.17, 0.087, startZ - sectorLength / 2, 0.23, 0.013, sectorLength + 7, blue);
+    box(s * 5.36, 0.087, startZ - sectorLength / 2, 0.064, 0.013, sectorLength + 7, ice);
+    for (let d = -3; d < sectorLength; d += 3) {
       box(s * laneWidth * 0.5, 0.086, startZ - d, 0.092, 0.012, 1.75, ice);
       if (d % 9 === 0) {
         const x = s * 5.6,
@@ -448,6 +754,9 @@ function buildTrack(route) {
         put("glow", x, 0.73, z, 0.19, 0.14, 0.19, "#73edff");
       }
     }
+  }
+  flush(root);
+  for (const s of [-1, 1]) {
     const x = s * 5.54;
     box(x, 2.71, finish, 0.74, 5.42, 0.85, blue);
     box(x, 0.57, finish, 1.1, 1.14, 1.14, navy);
@@ -472,8 +781,8 @@ function buildTrack(route) {
   });
   const sign = new T.Mesh(new T.PlaneGeometry(12.3, 1.4), new T.MeshBasicMaterial({ map: banner }));
   sign.position.set(0, 5.44, finish + 0.53);
-  root.add(sign);
-  flush(root);
+  finishSign.add(sign);
+  flush(finishSign);
   // Bevelled gold five-pointed stars, outlined with a translucent halo.
   const shape = new T.Shape();
   for (let k = 0; k < 10; k++) {
@@ -509,16 +818,121 @@ function buildTrack(route) {
     transparent: true,
     depthWrite: false,
   });
-  for (const [d, pattern] of route.rows) {
+  const icons = {};
+  for (const [k, [name, color]] of Object.entries(boosts)) {
+    const tex = canvasTex(256, 256, (g, w, h) => {
+      g.translate(128, 128);
+      g.fillStyle = "#102752";
+      g.strokeStyle = color;
+      g.lineWidth = 14;
+      g.beginPath();
+      g.arc(0, 0, 110, 0, tau);
+      g.fill();
+      g.stroke();
+      g.fillStyle = g.strokeStyle = "white";
+      g.lineWidth = 20;
+      g.lineJoin = g.lineCap = "round";
+      if (k === "S") {
+        g.beginPath();
+        g.moveTo(0, -82);
+        g.lineTo(45, -66);
+        g.quadraticCurveTo(47, -9, 0, 11);
+        g.quadraticCurveTo(-47, -9, -45, -66);
+        g.closePath();
+        g.fill();
+        g.fillStyle = color;
+        g.beginPath();
+        g.moveTo(0, -65);
+        g.lineTo(30, -55);
+        g.lineTo(0, -6);
+        g.fill();
+      } else if (k === "M") {
+        g.beginPath();
+        g.moveTo(-36, -66);
+        g.lineTo(-36, -37);
+        g.arc(0, -37, 36, PI, 0, true);
+        g.lineTo(36, -66);
+        g.stroke();
+        g.fillStyle = color;
+        for (const x of [-36, 36]) g.fillRect(x - 11, -81, 22, 23);
+      } else if (k === "X") {
+        g.font = "italic 900 87px Arial";
+        g.textAlign = "center";
+        g.fillText("×2", -4, -5);
+      } else
+        for (const s of [-1, 1]) {
+          g.save();
+          g.scale(s, 1);
+          for (let i = 0; i < 3; i++) {
+            g.beginPath();
+            g.moveTo(8, -41 + i * 21);
+            g.lineTo(78 - 14 * i, -78 + i * 25);
+            g.lineTo(56 - i * 12, -50 + i * 25);
+            g.lineTo(8, -22 + i * 21);
+            g.fill();
+          }
+          g.restore();
+        }
+      g.fillStyle = "white";
+      g.font = "bold 45px sans-serif";
+      g.textAlign = "center";
+      g.fillText(name, 0, 68);
+    });
+    icons[k] = new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+  }
+  const fx = new T.Group(),
+    wings = new T.Group();
+  const shield = new T.Mesh(
+    new T.SphereGeometry(1.26, 24, 16),
+    new T.MeshBasicMaterial({ color: "#1af6dc", transparent: true, opacity: 0.21, depthWrite: false }),
+  );
+  const rim = new T.Mesh(ringGeo, new T.MeshBasicMaterial({ color: "#77ffed" }));
+  rim.scale.setScalar(2.4);
+  shield.add(rim);
+  for (const s of [-1, 1]) {
+    for (let j = 0; j < 3; j++) {
+      const x = s * (1.88 - j * 0.31);
+      bar(
+        new V(s * 0.17, 0.22, -0.25 + j * 0.18),
+        new V(x, 0.86 - j * 0.37, 0.52 + j * 0.29),
+        0.23,
+        j === 1 ? "#ecffff" : "#5f83ff",
+      );
+      bar(
+        new V(x, 0.86 - j * 0.37, 0.52 + j * 0.29),
+        new V(x, 1.05 - j * 0.37, 0.99 + j * 0.29),
+        0.12,
+        "#4bfff8",
+      );
+    }
+  }
+  flush(wings);
+  fx.add(shield, wings);
+  root.add(fx);
+  const pool = new Map();
+  function getRow(pattern) {
+    if (!pool.has(pattern)) pool.set(pattern, []);
+    const list = pool.get(pattern);
+    const free = list.find((row) => !row.used);
+    if (free) return free;
     const group = new T.Group(),
-      stars = [];
-    group.position.z = startZ - d;
+      stars = [],
+      items = [];
     root.add(group);
-    rows.push({ group, d, pattern, stars });
+    const row = { group, pattern, stars, items };
+    list.push(row);
+
     [...pattern].forEach((kind, i) => {
       const x = (i - 1) * laneWidth;
       if (kind === ".") return;
-      if (kind === "#") {
+      if (boosts[kind]) {
+        const item = new T.Sprite(icons[kind]);
+        item.scale.setScalar(1.85);
+        item.position.set(x, 1.39, 0);
+        group.add(item);
+        items.push(item);
+        cyl(x, 0.15, 0, 1.26, 0.12, 1.26, boosts[kind][1]);
+      } else if (kind === "#") {
         box(x, 1.32, 0, 3.27, 2.52, 0.66, navy);
         box(x, 1.32, 0.31, 3.11, 2.31, 0.12, blue);
         box(x, 2.59, 0, 3.27, 0.12, 0.71, "#66ecff");
@@ -526,20 +940,49 @@ function buildTrack(route) {
         for (const s of [-1, 1]) {
           const u = x + s * 0.42;
           for (const y of [-1, 1])
-            bar(new V(u - dir * 0.29, 1.34 + y * 0.55, 0.398), new V(u + dir * 0.29, 1.34, 0.398), 0.174, ice);
+            bar(
+              new V(u - dir * 0.29, 1.34 + y * 0.55, 0.398),
+              new V(u + dir * 0.29, 1.34, 0.398),
+              0.174,
+              ice,
+            );
           box(x + s * 1.27, 0.22, 0, 0.42, 0.35, 1, navy);
         }
       } else {
         const star = new T.Mesh(starGeo, starMat),
           ring = new T.Mesh(ringGeo, ringMat),
           halo = new T.Sprite(glowMat);
-        star.position.set(x, kind === "^" ? 2.13 : 1.04, 0);
+        star.position.set(x, kind === "!" ? 3.05 : kind === "v" ? 0.65 : kind === "^" ? 2.13 : 1.04, 0);
         halo.scale.set(1.95, 1.95, 1);
         ring.add(halo);
         ring.position.copy(star.position);
         group.add(star, ring);
         stars.push({ star, ring, y: star.position.y });
-        if (kind === "^") {
+        if (kind === "v" || kind === "!") {
+          const low = kind === "v",
+            c = low ? "#9828f2" : "#ee284b",
+            y = low ? 2.15 : 1.79;
+          for (const side of [-1, 1]) {
+            box(x + side * 1.51, y / 2, 0, 0.16, y, 0.34, navy);
+            box(x + side * 1.51, 0.19, 0, 0.36, 0.24, 0.73, c);
+          }
+          box(x, y, 0, 3.21, low ? 1.35 : 0.76, 0.44, c);
+          if (!low) box(x, 0.78, 0, 3.12, 1.38, 0.26, "#a5273e");
+          for (const dx of [-0.84, 0, 0.84]) {
+            for (const side of [-1, 1]) {
+              for (const yy of [-0.155, 0.155]) {
+                const up = low ? -1 : 1;
+                bar(
+                  new V(x + dx + side * 0.29, y + yy - 0.107 * up, 0.25),
+                  new V(x + dx, y + yy + 0.107 * up, 0.25),
+                  0.096,
+                  ice,
+                );
+              }
+            }
+          }
+          put("glow", x, y + (low ? -0.66 : 0.38), 0, 3.22, 0.075, 0.47, low ? "#ffaeff" : "#ffbc50");
+        } else if (kind === "^") {
           box(x, 0.795, 0, 3.26, 0.36, 0.19, orange);
           for (const s of [-1, 1]) {
             box(x + s * 1.38, 0.435, 0, 0.115, 0.72, 0.11, navy);
@@ -561,6 +1004,8 @@ function buildTrack(route) {
       group.add(sh);
     });
     flush(group);
+    group.traverse((o) => (o.castShadow = false));
+    return row;
   }
   for (let i = 0; i < 16; i++) {
     const p = new T.Mesh(geo.b, i % 2 ? ringMat : starMat);
@@ -569,7 +1014,7 @@ function buildTrack(route) {
   root.add(spark);
   root.traverse((o) => (o.castShadow = false));
   world.add(root);
-  return { root, rows, spark };
+  return { root, rows, spark, fx, wings, shield, portal, bridge, finish: finishSign, getRow };
 }
 function animateTrack(r, dt) {
   r.cue -= dt;
@@ -579,13 +1024,27 @@ function animateTrack(r, dt) {
     row.group.visible = behind > -68 && behind < 3;
     row.group.position.y = row.passed ? -Math.min(3, behind * 1.45) : 0;
     if (!row.group.visible) continue;
+    for (const item of row.items) {
+      item.visible = !row.passed;
+      item.position.y = 1.38 + 0.16 * Math.sin(clock * 4 + row.d);
+    }
     for (const { star, ring, y } of row.stars) {
+      const pull = r.magnet || r.flight ? smooth(clamp(1 + behind / 6, 0, 1)) : 0;
+      star.userData.baseX ??= star.position.x;
+      const x = star.userData.baseX;
+      star.position.x = ring.position.x = x + (point.x - x) * pull;
       star.visible = ring.visible = !row.passed;
       star.rotation.y = 0.72 * Math.sin(4 * clock + row.d);
-      star.position.y = ring.position.y = y + 0.11 * Math.sin(3 * clock + row.d);
+      star.position.y = ring.position.y =
+        y + (1 + jumpState.y - y) * pull + 0.11 * Math.sin(3 * clock + row.d);
     }
   }
-  const spark = r.model.spark;
+  const { spark, fx, wings, shield } = r.model;
+  fx.position.set(point.x, 1.1 + jumpState.y, point.z);
+  wings.visible = !!r.flight;
+  wings.rotation.x = 0.13 * Math.sin(clock * 11);
+  shield.visible = !!(r.shield || r.grace);
+  shield.material.opacity = 0.15 + 0.04 * Math.sin(clock * 7);
   r.burst -= dt;
   spark.visible = r.burst > 0;
   if (spark.visible) {

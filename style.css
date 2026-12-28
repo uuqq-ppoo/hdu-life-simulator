@@ -2106,3 +2106,148 @@ dialog:has(.roomGrid) {
     width: 28px;
   }
 }
+
+/* Campus circuit */
+#warp {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse, #e9ffff55, #8aefff 80%);
+  opacity: 0;
+}
+#powerBar:not(:empty) {
+  position: absolute;
+  top: 122px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #142f52ee;
+  border: 1px solid #80fff5;
+  border-radius: 24px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #95fff3;
+  white-space: nowrap;
+  padding: 7px 14px;
+}
+#runTip:not(:empty):not(.count) {
+  top: max(166px, 23%);
+}
+#raceKeys #slide {
+  font-size: 17px;
+  background: #6c39ca;
+}
+#raceKeys #slide kbd {
+  font-size: 12px;
+}
+#raceKeys button {
+  touch-action: none;
+}
+dialog:has(.runMenu) {
+  width: min(490px, 95vw);
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+.route[data-race="2"] {
+  background: linear-gradient(115deg, #5c249f, #ab45ba);
+}
+.runMenu .route {
+  padding: 13px 16px;
+  margin-top: 9px;
+}
+.runMenu .route small {
+  display: block;
+  font-size: 13px;
+}
+.runRules {
+  margin: 13px 0 9px;
+}
+.runRules b:nth-child(3) {
+  color: #782aad;
+  background: #f2e5ff;
+}
+.runRules b:last-child {
+  color: #ba2847;
+  background: #ffe3ed;
+}
+.boostGuide {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0 15px;
+  color: #425878;
+  font-size: 13px;
+}
+.boostGuide b {
+  padding: 0 6px;
+  border-left: 4px solid;
+  color: #102957;
+}
+.runMenu p {
+  margin: 10px 0;
+}
+@media (max-width: 740px), (pointer: coarse) {
+  #raceKeys {
+    gap: 6px;
+    padding: 0 3vw;
+  }
+  #raceKeys #slide {
+    margin-left: auto;
+  }
+  #raceKeys #hop {
+    margin-left: 0;
+  }
+  #raceKeys :is(#hop, #slide) {
+    padding: 0 12px;
+    font-size: 16px;
+  }
+  #raceKeys button {
+    min-width: 48px;
+    padding: 0 10px;
+  }
+  #raceKeys kbd {
+    display: none;
+  }
+  #powerBar:not(:empty) {
+    top: 96px;
+    font-size: 13px;
+  }
+  #runTip:not(:empty):not(.count) {
+    top: max(135px, 21%);
+  }
+  #runFeedback:not(:empty) {
+    max-width: 99vw;
+    font-size: 14px;
+  }
+  .runMenu .route small,
+  .boostGuide {
+    font-size: 12px;
+  }
+  .runRules b {
+    font-size: 12px;
+  }
+}
+@media (max-height: 560px) {
+  #powerBar:not(:empty) {
+    top: 8px;
+    left: 10px;
+    transform: none;
+    font-size: 12px;
+    padding: 5px 9px;
+    white-space: normal;
+    width: 119px;
+  }
+  #runTip:not(:empty):not(.count) {
+    top: 79px;
+    padding: 4px 13px;
+    font-size: 15px;
+  }
+  #raceKeys {
+    bottom: 8px;
+  }
+  #raceKeys button {
+    height: 43px;
+  }
+  #runFeedback:not(:empty) {
+    bottom: 15%;
+    padding: 4px 12px;
+  }
+}

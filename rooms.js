@@ -5,9 +5,10 @@ const rooms = (() => {
   const max = 24,
     alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
   function token(size = 8) {
-    return Array.from(crypto.getRandomValues(new Uint8Array(size)), (v) => alphabet[v % alphabet.length]).join(
-      "",
-    );
+    return Array.from(
+      crypto.getRandomValues(new Uint8Array(size)),
+      (v) => alphabet[v % alphabet.length],
+    ).join("");
   }
   const lan = document.querySelector('meta[name="campus-room"]')?.content;
   const teacher = document.querySelector('meta[name="campus-owner"]')?.content;
@@ -40,7 +41,7 @@ const rooms = (() => {
   };
   const roster = () => session?.people || [];
   const local = () => roster().find((p) => p.id === session.id);
-  const invite = () => (lan || publicPage + "?v=11") + "#room=" + session.code;
+  const invite = () => (lan || publicPage + "?v=12") + "#room=" + session.code;
 
   function show(message = "", code = pageCode()) {
     if (!ready || race.active) return;
@@ -142,8 +143,8 @@ const rooms = (() => {
     if (session !== s) return;
     if (!window.Peer || !window.RTCPeerConnection)
       return disconnect("当前浏览器不支持联机，请用系统浏览器、Chrome 或 Safari 打开。");
-    const hostId = "hdu11-" + s.code;
-    const peer = (s.peer = new Peer(s.owner ? hostId : "hdu11-g-" + token(18), { secure: true, debug: 0 }));
+    const hostId = "hdu12-" + s.code;
+    const peer = (s.peer = new Peer(s.owner ? hostId : "hdu12-g-" + token(18), { secure: true, debug: 0 }));
     const alive = () => session === s && s.peer === peer;
     let failed = false;
     const retry = () => {
@@ -313,28 +314,36 @@ const rooms = (() => {
       +(air || !!travel),
       race.active ? race.stars : 0,
       race.active ? race.hits : 0,
+      racing() ? q(race.slide) : 0,
+      racing() ? q(race.spin) : 0,
+      racing() && race.flight ? 1 : 0,
     ];
     return { state, look: wardrobe.outfit() };
   }
   function validPose(o) {
-    if (!Array.isArray(o?.state) || o.state.length !== 9 || !o.state.every(Number.isFinite)) return false;
+    if (!Array.isArray(o?.state) || o.state.length !== 12 || !o.state.every(Number.isFinite)) return false;
     const [x, z, h, j, w, r, a, stars, hits] = o.state;
     return (
       Math.abs(x) <= 160 &&
       Math.abs(z) <= 205 &&
       Math.abs(h) < 1e6 &&
       j >= 0 &&
-      j <= 2 &&
+      j <= 4 &&
+      o.state[9] >= 0 &&
+      o.state[9] <= 1 &&
+      o.state[10] >= 0 &&
+      o.state[10] <= 1 &&
+      [0, 1].includes(o.state[11]) &&
       w >= 0 &&
       w <= 1 &&
       [0, 1].includes(r) &&
       [0, 1].includes(a) &&
       Number.isInteger(stars) &&
       stars >= 0 &&
-      stars <= 25 &&
+      stars <= 640 &&
       Number.isInteger(hits) &&
       hits >= 0 &&
-      hits <= 25 &&
+      hits <= 320 &&
       wardrobe.validOutfit(o.look)
     );
   }
@@ -612,7 +621,7 @@ const rooms = (() => {
     }
     box.append(row);
     const routes = element("div", "", "roomRow");
-    courses.forEach((c, i) => {
+    courses.slice(0, 2).forEach((c, i) => {
       const b = element("button", c.name + " " + c.length + "m");
       b.classList.toggle("chosen", i === s.course);
       b.disabled = busy || !s.owner;
@@ -654,14 +663,14 @@ const rooms = (() => {
         busy
           ? "本轮结束后即可参加下一轮。"
           : s.owner
-            ? "保持页面在前台。只有已准备的同学会随你起跑。"
-            : "房主选赛道并发令。准备后可回校园，发令时自动集合。",
+            ? "保持页面在前台。上滑跳跃，二次上滑双跳，下滑滑铲。"
+            : "准备后自动集合。左右滑换道，上滑跳跃，二次上滑双跳，下滑滑铲。",
       ),
     );
   }
   const duration = (id) => {
     const c = courses[id];
-    return (Math.log1p(1.45 / c.pace) * c.length) / 1.45;
+    return courseDuration(c);
   };
   function launch() {
     const s = session;
@@ -695,11 +704,11 @@ const rooms = (() => {
       return;
     }
     const { stars, hits } = r,
-      limit = courses[m.course].rows.length;
+      limit = (courses[m.course].length / sectorLength) * 34;
     if (
       now() < m.start + duration(m.course) * 1000 - 650 ||
       ![stars, hits].every((n) => Number.isInteger(n) && n >= 0) ||
-      stars + hits > limit
+      stars / 2 + hits > limit
     )
       return;
     u.result = { stars, hits, score: +(duration(m.course) + hits * 2 - stars * 0.2).toFixed(2) };
@@ -847,7 +856,7 @@ const rooms = (() => {
       a.z += (z - a.z) * lerp;
       a.j += (j - a.j) * lerp;
       a.h += shortest(h - a.h) * lerp;
-      const v = new V(a.x, 2.42 + a.j, a.z).project(camera);
+      const v = new V(a.x, 2.42 + a.j, a.z).add(raceOrigin()).project(camera);
       const px = ((v.x + 1) * innerWidth) / 2,
         py = ((1 - v.y) * innerHeight) / 2;
       if (v.z < 0 || v.z >= 1 || px < 0 || py > innerHeight || px > innerWidth || py < 0) continue;
@@ -881,6 +890,10 @@ const rooms = (() => {
       }
       actor.shadow.position.y = 0.074 - a.j;
       actor.charm.rotation.z = 0.23 + 0.35 * Math.sin(a.step);
+      if (racing()) {
+        actor.g.position.add(raceOrigin());
+        runPose(actor, p.state[9], p.state[10], p.state[11]);
+      }
       wardrobe.drape(actor);
     }
   }
