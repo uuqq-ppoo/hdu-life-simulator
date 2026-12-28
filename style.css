@@ -2251,3 +2251,25 @@ dialog:has(.runMenu) {
     padding: 4px 12px;
   }
 }
+
+#portrait {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  border-radius: 20px;
+  color: #204578;
+  background: #fffffff2;
+  box-shadow: 0 3px 8px #30538f22;
+  padding: 7px 12px;
+  font-size: 12px;
+}
+#portrait[aria-pressed="true"] {
+  background: #185ac9;
+  color: white;
+}
+#fitting.detail:after {
+  display: none;
+}
+#fitting.detail #stage {
+  inset: 0;
+}

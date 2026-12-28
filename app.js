@@ -46,8 +46,7 @@ const paths = {
   star: "m12 2 3.3 6.6 7.2 1-5.3 5.2 1.3 7.1-6.5-3.4L5.4 22l1.3-7.2-5.2-5.2 7.2-1z",
   arrow: "M12 4l8 8-8 8m7-8H3",
 };
-const icon = (k) =>
-  '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="' + paths[k] + '"/></svg>';
+const icon = (k) => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="' + paths[k] + '"/></svg>';
 document.querySelectorAll("[data-icon]").forEach((n) => (n.innerHTML = icon(n.dataset.icon)));
 let toastTimer;
 function toast(t) {
@@ -112,8 +111,7 @@ $("#full").onclick = async () => {
 document.onfullscreenchange = () => {
   $("#full").innerHTML = icon(document.fullscreenElement ? "exit" : "full");
 };
-const entranceYaw = () =>
-  innerWidth < innerHeight ? 0.395 : innerWidth / innerHeight < 1.52 ? 0.143 : 0.184;
+const entranceYaw = () => (innerWidth < innerHeight ? 0.395 : innerWidth / innerHeight < 1.52 ? 0.143 : 0.184);
 let renderer,
   sky,
   light,
@@ -138,13 +136,64 @@ const sideAxis = new V(),
   pivot = new V(),
   backRay = new T.Ray(),
   hit = new V();
+// Build a small spatial index once, after the campus is baked and before
+// animated people and minigame props are added. Thin rails and posts count too.
+const walkCells = new Map();
+function indexCampus() {
+  const boxes = walls.slice();
+  const m = new T.Matrix4(),
+    bounds = new T.Box3(),
+    center = new V(),
+    size = new V();
+  for (const group of world.children) {
+    group.traverse((o) => {
+      if (!o.isInstancedMesh || ![geo.b, geo.c, geo.disk].includes(o.geometry) || o.material === glow) return;
+      const geometry = o.geometry;
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+      for (let i = 0; i < o.count; i++) {
+        o.getMatrixAt(i, m);
+        bounds.copy(geometry.boundingBox).applyMatrix4(m);
+        if (bounds.min.y > 2.24 || bounds.max.y < 0.295) continue;
+        bounds.getSize(size);
+        bounds.getCenter(center);
+        if (size.y < 0.1 || Math.max(size.x, size.z) > 45 || Math.min(size.x, size.z) < 0.055) continue;
+        if (Math.abs(center.x) > 160 || Math.abs(center.z) > 205) continue;
+        if (
+          walls.some(
+            (b) =>
+              Math.abs(center.x - b.x) + size.x * 0.5 <= b.w * 0.5 &&
+              Math.abs(center.z - b.z) + size.z * 0.5 <= b.d * 0.5,
+          )
+        )
+          continue;
+        boxes.push({ x: center.x, z: center.z, w: size.x, d: size.z, h: bounds.max.y, low: bounds.min.y });
+      }
+    });
+  }
+  for (const b of boxes) {
+    const pad = b.w < 0.55 && b.d < 0.55 ? 0.55 : 0.59;
+    const x1 = b.x - b.w / 2 - pad,
+      z1 = b.z - b.d / 2 - pad,
+      x2 = b.x + b.w / 2 + pad,
+      z2 = b.z + b.d / 2 + pad;
+    const cell = { x1, x2, z1, z2 };
+    for (let x = Math.floor(x1 / 8); x <= Math.floor(x2 / 8); x++)
+      for (let z = Math.floor(z1 / 8); z <= Math.floor(z2 / 8); z++) {
+        const key = x * 100 + z;
+        if (!walkCells.has(key)) walkCells.set(key, []);
+        walkCells.get(key).push(cell);
+      }
+  }
+  return boxes;
+}
+
 let cameraWalls = [];
-function prepareCamera() {
-  cameraWalls = walls.map(
+function prepareCamera(campusBounds) {
+  cameraWalls = campusBounds.map(
     (b) =>
       new T.Box3(
-        new V(b.x - b.w / 2 - 0.23, 0, b.z - b.d / 2 - 0.23),
-        new V(b.x + b.w / 2 + 0.23, b.h + 0.25, b.z + b.d / 2 + 0.23),
+        new V(b.x - b.w / 2 - 0.36, (b.low ?? 0) - 0.2, b.z - b.d / 2 - 0.36),
+        new V(b.x + b.w / 2 + 0.36, b.h + 0.35, b.z + b.d / 2 + 0.36),
       ),
   );
   for (const [x, z, h] of trees) {
@@ -180,8 +229,7 @@ function updateCamera(dt) {
     backRay.set(pivot, boom);
     for (const bounds of cameraWalls) {
       if (bounds.containsPoint(pivot)) continue;
-      if (backRay.intersectBox(bounds, hit))
-        range = Math.min(range, Math.max(0, hit.distanceTo(pivot) - 0.08));
+      if (backRay.intersectBox(bounds, hit)) range = Math.min(range, Math.max(0, hit.distanceTo(pivot) - 0.08));
     }
     armLength = Math.min(range, armLength + (range - armLength) * (1 - Math.exp(-10 * dt)));
     camera.position.copy(pivot).addScaledVector(boom, armLength);
@@ -242,8 +290,7 @@ function moveStudents(dt, strideX, strideZ) {
   const moving = distance > 0.0001;
   if (race.active)
     heading +=
-      shortest(PI - 0.36 * clamp(race.target * laneWidth - point.x, -1, 1) - heading) *
-      (1 - Math.exp(-14 * dt));
+      shortest(PI - 0.36 * clamp(race.target * laneWidth - point.x, -1, 1) - heading) * (1 - Math.exp(-14 * dt));
   else if (moving) heading += shortest(Math.atan2(strideX, strideZ) - heading) * (1 - Math.exp(-16 * dt));
   else if (!third) heading = PI - yaw;
   player.g.position.set(point.x, 0.055 + jumpState.y, point.z);
@@ -257,8 +304,8 @@ function moveStudents(dt, strideX, strideZ) {
     player.g.position.add(raceOrigin());
     runPose(player, race.slide, race.spin, race.flight);
   }
-  wardrobe.drape(player);
   player.tail.rotation.x = 0.18 * Math.sin(player.step) * player.weight + jumpState.y * 0.23;
+  wardrobe.drape(player);
   for (const a of peds) {
     const { g, n, speed, t } = a;
     const pair = n >= 26;
@@ -280,6 +327,22 @@ function moveStudents(dt, strideX, strideZ) {
       Math.hypot(camera.position.x - g.position.x, camera.position.z - g.position.z) > 0.43 ||
       camera.position.y > 2.5;
     if (race.active && Math.abs(g.position.x) < 6 && g.position.z > 12) g.visible = false;
+    // Pedestrians step aside instead of walking through a stationary visitor.
+    if (!race.active && !air && !travel) {
+      const dx = g.position.x - point.x,
+        dz = g.position.z - point.z;
+      const across = n < 16 || pair;
+      const lateral = across ? dx : dz,
+        along = across ? dz : dx;
+      if (Math.abs(lateral) < 1.06 && Math.abs(along) < 2.7) {
+        const shift =
+          (lateral < 0 ? -1 : 1) *
+          (1.06 - Math.abs(lateral)) *
+          smooth(clamp((2.7 - Math.abs(along)) / 1.66, 0, 1));
+        if (across) g.position.x += shift;
+        else g.position.z += shift;
+      }
+    }
   }
   wardrobe.nearby(peds);
   drawStudents();
@@ -388,10 +451,11 @@ function setup() {
   world.add(race.posts);
   initRun();
   addShades();
+  const campusBounds = indexCampus();
   pedestrians();
   initRunnerShadow();
   batchPeople();
-  prepareCamera();
+  prepareCamera(campusBounds);
   sky = skySetup();
   timeOfDay(dayIndex);
   initLabels();
@@ -458,7 +522,7 @@ function jump(i) {
         : entrance
           ? Math.atan2(x - u - (third ? 2.65 : 0), v - z - 7)
           : Math.atan2(x - u, v - z);
-    glide(new V(u, eyeHeight, v), direction, gym ? (i === 23 ? 0.285 : 0.065) : angle, 1.25, 35);
+    glide(land(u, v), direction, gym ? (i === 23 ? 0.285 : 0.065) : angle, 1.25, 35);
     fov = 62;
   }
   heading = PI - (travel.angle + travel.turn);
@@ -469,7 +533,11 @@ function blocked(x, z) {
   if (Math.hypot((x - 73) / 37.7, (z - 102) / 29.8) < 1) return true;
   if (Math.abs(x - 75) < 1.85 && Math.abs(z - 8) < 53 && [-28, 9, 38, 57].every((v) => Math.abs(z - v) > 2.4))
     return true;
-  return walls.some((b) => Math.abs(x - b.x) < b.w / 2 + 0.49 && Math.abs(z - b.z) < b.d / 2 + 0.49);
+  return (
+    walkCells
+      .get(Math.floor(x / 8) * 100 + Math.floor(z / 8))
+      ?.some((b) => x > b.x1 && x < b.x2 && z > b.z1 && z < b.z2) ?? false
+  );
 }
 function land(x, z) {
   for (let r = 0; r < 52; r += 1)
@@ -586,10 +654,7 @@ view.onpointerup = (e) => {
   touch.delete(e.pointerId);
   if (!p || p.m > 7 || document.pointerLockElement === view) return;
   const ray = new T.Raycaster();
-  ray.setFromCamera(
-    new T.Vector2((2 * e.clientX) / innerWidth - 1, 1 - (2 * e.clientY) / innerHeight),
-    camera,
-  );
+  ray.setFromCamera(new T.Vector2((2 * e.clientX) / innerWidth - 1, 1 - (2 * e.clientY) / innerHeight), camera);
   const end = ray.ray.intersectPlane(new T.Plane(new V(0, 1, 0), 0), new V());
   if (!end || Math.abs(end.x) > 160 || Math.abs(end.z) > 200) return;
   if (air) {
@@ -655,14 +720,14 @@ function motion(dt) {
     let moved = false;
     const lastX = point.x,
       lastZ = point.z;
-    if (air || !blocked(x, point.z)) {
-      point.x = x;
-      moved = Math.abs(point.x - lastX) > 0.0001;
+    const steps = air ? 1 : Math.max(1, Math.ceil(Math.hypot(x - lastX, z - lastZ) / 0.16));
+    const stepX = (x - lastX) / steps,
+      stepZ = (z - lastZ) / steps;
+    for (let i = 0; i < steps; i++) {
+      if (air || !blocked(point.x + stepX, point.z)) point.x += stepX;
+      if (air || !blocked(point.x, point.z + stepZ)) point.z += stepZ;
     }
-    if (air || !blocked(point.x, z)) {
-      point.z = z;
-      moved = moved || Math.abs(point.z - lastZ) > 0.0001;
-    }
+    moved = Math.hypot(point.x - lastX, point.z - lastZ) > 0.0001;
     if (!moved && goal) {
       goal = null;
       toast("前面有障碍，换个方向试试");
@@ -684,9 +749,7 @@ function life() {
       31 + 9 * Math.sin(i * 56) + 2 * Math.cos(clock * 0.5 + i),
       54 + 16 * Math.sin(i * 31) + i * 4,
     );
-    b.children.forEach(
-      (wing, s) => (wing.rotation.z = (s ? 1 : -1) * (0.33 + Math.sin(clock * 5 + i) * 0.3)),
-    );
+    b.children.forEach((wing, s) => (wing.rotation.z = (s ? 1 : -1) * (0.33 + Math.sin(clock * 5 + i) * 0.3)));
   });
 }
 const placeGroups = [
@@ -946,9 +1009,7 @@ function shopDirectory(c, list, search, filter) {
           ? "教超 教育超市 超市"
           : "";
     const zone = s.site.pin[3] < -105 ? "生活区" : "教学区";
-    return (
-      (!filter || s.site === filter) && match(s.name, s.nearby ? "" : s.type, s.site.name, aliases, zone)
-    );
+    return (!filter || s.site === filter) && match(s.name, s.nearby ? "" : s.type, s.site.name, aliases, zone);
   });
   const others = filter
     ? []

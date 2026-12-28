@@ -10,7 +10,7 @@ function sprinting() {
 function leap() {
   if (!ready || travel || air || panel.open || (race.active && race.phase !== "run")) return;
   if (race.active) {
-    if (race.flight) return;
+    if (race.flight || race.dist < race.underGate) return;
     race.slide = 0;
     if ((jumpState.y > 0 || jumpState.velocity > 0) && !race.extra) {
       jumpState.velocity = jumpState.y < 0.9 ? 11 : 9;
@@ -188,7 +188,11 @@ function stageAt(r, n) {
   }
   model.rows = sectionRows(r, n).map(([d, pattern]) => {
     const row = model.getRow(pattern);
-    row.d = n * sectorLength + d;
+    row.center = n * sectorLength + d;
+    // Score barriers on contact with the leading edge of the runner.
+    row.d = row.center - (/[#^!v]/.test(pattern) ? 1.13 : 0);
+
+    for (const part of row.parts) part.visible = true;
     row.group.position.set(0, 0, startZ - d);
     row.passed = false;
     row.used = true;
@@ -228,6 +232,13 @@ function slidePose(a, t) {
 }
 function runPose(a, slideTime, spinTime, flight) {
   slidePose(a, slideTime);
+  if (a === player && race.shake > 0) {
+    const flinch = Math.sin(PI * race.shake);
+    a.upper.rotation.x += 0.26 * flinch;
+    a.upper.rotation.z += 0.15 * flinch;
+    a.face.rotation.x -= 0.22 * flinch;
+    for (const arm of a.arms) arm.shoulder.rotation.z += arm.s * 0.57 * flinch;
+  }
   if (spinTime > 0) a.g.rotation.y += tau * smooth(1 - spinTime / 0.52);
   if (flight) {
     a.upper.rotation.x = 0.48;
@@ -241,7 +252,7 @@ function runPose(a, slideTime, spinTime, flight) {
 
 function bestTime(id) {
   try {
-    return Number(localStorage.getItem("hdu.run.v2." + id)) || race.records[id] || 0;
+    return Number(localStorage.getItem("hdu.run.v3." + id)) || race.records[id] || 0;
   } catch {
     return race.records[id] || 0;
   }
@@ -296,6 +307,7 @@ function startRace(id, match = null) {
     stars: 0,
     cue: 0,
     burst: 0,
+    debris: 0,
     shake: 0,
     combo: 0,
     longest: 0,
@@ -303,6 +315,7 @@ function startRace(id, match = null) {
     priority: 0,
     flash: 0,
     slide: 0,
+    underGate: 0,
     spin: 0,
     extra: false,
     shield: false,
@@ -393,7 +406,7 @@ function finishRace() {
   if (record) {
     r.records[r.id] = final;
     try {
-      localStorage.setItem("hdu.run.v2." + r.id, String(final));
+      localStorage.setItem("hdu.run.v3." + r.id, String(final));
     } catch {}
   }
   raceDialog(
@@ -517,6 +530,15 @@ function collect(kind) {
   feedback(boosts[kind][0] + " · " + boosts[kind][2], false);
   r.priority = 1;
 }
+// Same clearance test for the local runner and nearby players.
+function barrierTouches(block, y, slideTime) {
+  return (
+    block === "#" ||
+    (block === "^" && y < 0.94) ||
+    (block === "!" && y < 2.13) ||
+    (block === "v" && (slideTime <= 0 || y > 0.1))
+  );
+}
 function passRow(row) {
   const r = race;
   row.passed = true;
@@ -525,18 +547,22 @@ function passRow(row) {
     index = Math.round(x) + 1;
   const kind = row.pattern[index];
   const aligned = Math.abs(x - index + 1) < 0.4;
-  const crash =
-    !r.flight &&
-    !r.grace &&
-    [...row.pattern].some(
-      (block, i) =>
-        Math.abs(x - i + 1) < 0.525 &&
-        (block === "#" ||
-          (block === "^" && jumpState.y < 0.79) ||
-          (block === "!" && jumpState.y < 2.12) ||
-          (block === "v" && (!r.slide || jumpState.y > 0.1))),
-    );
-  if (crash) {
+  const contact = [...row.pattern].some(
+    (block, i) => Math.abs(x - i + 1) < 0.61 && barrierTouches(block, jumpState.y, r.slide),
+  );
+  if (kind === "v" && r.slide && jumpState.y < 0.1) {
+    r.underGate = row.center + 1.52;
+    r.slide = clamp(r.slide, 0.12 + (r.underGate - r.dist) / r.speed, 0.71);
+  }
+  if (contact) {
+    for (const part of row.parts) {
+      if (Math.abs(point.x - part.userData.lane) < 2.16) part.visible = false;
+    }
+
+    r.model.impact.position.set(point.x, 1, row.group.position.z);
+    r.debris = 0.39;
+  }
+  if (contact && !r.flight && !r.grace) {
     r.priority = 0;
     if (r.shield) {
       r.shield = false;
@@ -579,8 +605,7 @@ function raceHUD() {
     r.place + " · " + Math.floor(r.dist) + (endless ? "" : " / " + r.route.length) + " m";
   $("#runStars").textContent = "★ " + r.stars;
   $("#runHits").textContent = endless ? "♥".repeat(Math.max(0, 3 - r.hits)) : "碰撞 " + r.hits;
-  $("#runFill").style.transform =
-    "scaleX(" + (endless ? (r.dist % 150) / 150 : r.dist / r.route.length) + ")";
+  $("#runFill").style.transform = "scaleX(" + (endless ? (r.dist % 150) / 150 : r.dist / r.route.length) + ")";
   const next = r.model.rows.find((row) => !row.passed && /[#^!v]/.test(row.pattern));
   let tip = "";
   if (r.phase === "count") tip = Math.ceil(r.count);
@@ -633,7 +658,7 @@ function updateRace(dt) {
     const step = Math.min(dt, 1 / 120, (stop - r.dist) / r.speed);
     dt -= step;
     r.time += step;
-    point.x += clamp(laneWidth * r.target - point.x, -step * 15, step * 15);
+    if (r.dist >= r.underGate) point.x += clamp(laneWidth * r.target - point.x, -step * 15, step * 15);
     r.dist += step * r.speed;
     point.z = startZ - (r.dist - r.section * sectorLength);
     for (const k of ["slide", "spin", "magnet", "double", "priority", "flash", "grace"])
@@ -714,6 +739,7 @@ function buildTrack() {
     for (const s of [-1, 1]) bar(new V(s * 1.22, 0.12, z + 0.42), new V(0, 0.12, z), 0.07, "#90ffff");
   }
   flush(portal);
+  portal.scale.y = 1.24;
   const veil = new T.Mesh(
     new T.PlaneGeometry(10.42, 5.66),
     new T.MeshBasicMaterial({
@@ -738,7 +764,7 @@ function buildTrack() {
   veil.position.set(0, 2.91, finish);
   portal.add(veil);
   box(0, -0.18, finish - 5, 11.2, 0.49, 10.1, navy);
-  flush(finishSign);
+  flush(bridge);
 
   // Tape and dashed lane lines lie just above the stone paving.
   for (const s of [-1, 1]) {
@@ -766,9 +792,11 @@ function buildTrack() {
   box(0, 5.44, finish, 12.3, 1.44, 1.04, navy);
   box(0, 6.2, finish, 12.41, 0.14, 1.12, blue);
   box(0, 4.68, finish, 11.1, 0.1, 0.98, gold);
+  flush(finishSign);
   for (let i = 0; i < 30; i++)
     for (let j = 0; j < 3; j++)
       box((i - 14.5) * 0.34, 0.093, finish + j * 0.34, 0.34, 0.013, 0.34, (i + j) % 2 ? ice : navy);
+  flush(root);
   const banner = canvasTex(1536, 176, (g, w, h) => {
     g.fillStyle = navy;
     g.fillRect(0, 0, w, h);
@@ -782,7 +810,7 @@ function buildTrack() {
   const sign = new T.Mesh(new T.PlaneGeometry(12.3, 1.4), new T.MeshBasicMaterial({ map: banner }));
   sign.position.set(0, 5.44, finish + 0.53);
   finishSign.add(sign);
-  flush(finishSign);
+  finishSign.scale.y = 1.46;
   // Bevelled gold five-pointed stars, outlined with a translucent halo.
   const shape = new T.Shape();
   for (let k = 0; k < 10; k++) {
@@ -919,7 +947,7 @@ function buildTrack() {
       stars = [],
       items = [];
     root.add(group);
-    const row = { group, pattern, stars, items };
+    const row = { group, pattern, stars, items, parts: [] };
     list.push(row);
 
     [...pattern].forEach((kind, i) => {
@@ -940,12 +968,7 @@ function buildTrack() {
         for (const s of [-1, 1]) {
           const u = x + s * 0.42;
           for (const y of [-1, 1])
-            bar(
-              new V(u - dir * 0.29, 1.34 + y * 0.55, 0.398),
-              new V(u + dir * 0.29, 1.34, 0.398),
-              0.174,
-              ice,
-            );
+            bar(new V(u - dir * 0.29, 1.34 + y * 0.55, 0.398), new V(u + dir * 0.29, 1.34, 0.398), 0.174, ice);
           box(x + s * 1.27, 0.22, 0, 0.42, 0.35, 1, navy);
         }
       } else {
@@ -998,12 +1021,18 @@ function buildTrack() {
           }
         }
       }
+      const cell = new T.Group();
+      cell.userData.lane = x;
+      cell.userData.kind = kind;
+      row.parts.push(cell);
+      group.add(cell);
+      flush(cell);
       const sh = new T.Mesh(geo.shadow, shadeMat);
       sh.position.set(x, 0.106, 0);
       sh.scale.set(kind === "*" ? 1.45 : 4, 1, kind === "#" ? 2.4 : 1.21);
-      group.add(sh);
+      cell.add(sh);
     });
-    flush(group);
+
     group.traverse((o) => (o.castShadow = false));
     return row;
   }
@@ -1011,18 +1040,38 @@ function buildTrack() {
     const p = new T.Mesh(geo.b, i % 2 ? ringMat : starMat);
     spark.add(p);
   }
-  root.add(spark);
+  const impact = new T.Group();
+  const chips = new T.InstancedMesh(geo.b, glow, 18);
+  chips.frustumCulled = false;
+  for (let i = 0; i < 18; i++) chips.setColorAt(i, col(["#ffb643", "#fffad7", "#51deff"][i % 3]));
+  impact.add(chips);
+  root.add(spark, impact);
   root.traverse((o) => (o.castShadow = false));
   world.add(root);
-  return { root, rows, spark, fx, wings, shield, portal, bridge, finish: finishSign, getRow };
+  return { root, rows, spark, impact, chips, fx, wings, shield, portal, bridge, finish: finishSign, getRow };
 }
 function animateTrack(r, dt) {
   r.cue -= dt;
   if (r.cue <= 0) $("#runFeedback").textContent = "";
   for (const row of r.model.rows) {
-    const behind = r.dist - row.d;
+    const behind = r.dist - row.center;
     row.group.visible = behind > -68 && behind < 3;
-    row.group.position.y = row.passed ? -Math.min(3, behind * 1.45) : 0;
+    // Leave the overhead bar in place until the whole backpack clears it.
+    row.group.position.y = 0;
+    if (row.passed && row.group.visible) {
+      for (const part of row.parts) {
+        const { kind, lane } = part.userData;
+        if (
+          behind > 1.58 ||
+          (kind === "v" && behind > 0.25) ||
+          (Math.abs(point.x - lane) < 2.23 &&
+            (barrierTouches(kind, jumpState.y, r.slide) ||
+              (kind === "v" && Math.abs(point.x - lane) > 0.99) ||
+              (kind === "v" && r.slide > 0.762)))
+        )
+          part.visible = false;
+      }
+    }
     if (!row.group.visible) continue;
     for (const item of row.items) {
       item.visible = !row.passed;
@@ -1035,15 +1084,36 @@ function animateTrack(r, dt) {
       star.position.x = ring.position.x = x + (point.x - x) * pull;
       star.visible = ring.visible = !row.passed;
       star.rotation.y = 0.72 * Math.sin(4 * clock + row.d);
-      star.position.y = ring.position.y =
-        y + (1 + jumpState.y - y) * pull + 0.11 * Math.sin(3 * clock + row.d);
+      star.position.y = ring.position.y = y + (1 + jumpState.y - y) * pull + 0.11 * Math.sin(3 * clock + row.d);
     }
   }
-  const { spark, fx, wings, shield } = r.model;
+  const { spark, fx, wings, shield, impact, chips } = r.model;
+  // Retract the wing tips before traversing the portal braces.
+  wings.scale.x = 0.57 + 0.43 * smooth(clamp((point.z - (startZ - sectorLength) - 4) / 5, 0, 1));
+  r.debris -= dt;
+  impact.visible = r.debris > 0;
+  if (impact.visible) {
+    const t = 1 - r.debris / 0.39;
+    for (let i = 0; i < 18; i++) {
+      const a = (tau * i) / 18;
+      dummy.position.set(
+        Math.cos(a) * (0.53 + t * 2.1),
+        Math.sin(a) * (0.6 + t) + t * (1.7 - 2 * t),
+        -t * (2 + (i % 4)),
+      );
+      dummy.rotation.set(a, t * 9, a + t * 5);
+      dummy.scale.setScalar((1 - t) * 0.19);
+      dummy.updateMatrix();
+      chips.setMatrixAt(i, dummy.matrix);
+    }
+    chips.instanceMatrix.needsUpdate = true;
+  }
   fx.position.set(point.x, 1.1 + jumpState.y, point.z);
   wings.visible = !!r.flight;
   wings.rotation.x = 0.13 * Math.sin(clock * 11);
   shield.visible = !!(r.shield || r.grace);
+  shield.scale.setScalar(r.slide ? 0.59 : 0.88);
+  shield.position.y = r.slide ? -0.33 : 0.08;
   shield.material.opacity = 0.15 + 0.04 * Math.sin(clock * 7);
   r.burst -= dt;
   spark.visible = r.burst > 0;

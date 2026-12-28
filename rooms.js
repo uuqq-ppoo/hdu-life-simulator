@@ -5,10 +5,9 @@ const rooms = (() => {
   const max = 24,
     alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
   function token(size = 8) {
-    return Array.from(
-      crypto.getRandomValues(new Uint8Array(size)),
-      (v) => alphabet[v % alphabet.length],
-    ).join("");
+    return Array.from(crypto.getRandomValues(new Uint8Array(size)), (v) => alphabet[v % alphabet.length]).join(
+      "",
+    );
   }
   const lan = document.querySelector('meta[name="campus-room"]')?.content;
   const teacher = document.querySelector('meta[name="campus-owner"]')?.content;
@@ -41,7 +40,7 @@ const rooms = (() => {
   };
   const roster = () => session?.people || [];
   const local = () => roster().find((p) => p.id === session.id);
-  const invite = () => (lan || publicPage + "?v=12") + "#room=" + session.code;
+  const invite = () => (lan || publicPage + "?v=13") + "#room=" + session.code;
 
   function show(message = "", code = pageCode()) {
     if (!ready || race.active) return;
@@ -143,8 +142,8 @@ const rooms = (() => {
     if (session !== s) return;
     if (!window.Peer || !window.RTCPeerConnection)
       return disconnect("当前浏览器不支持联机，请用系统浏览器、Chrome 或 Safari 打开。");
-    const hostId = "hdu12-" + s.code;
-    const peer = (s.peer = new Peer(s.owner ? hostId : "hdu12-g-" + token(18), { secure: true, debug: 0 }));
+    const hostId = "hdu13-" + s.code;
+    const peer = (s.peer = new Peer(s.owner ? hostId : "hdu13-g-" + token(18), { secure: true, debug: 0 }));
     const alive = () => session === s && s.peer === peer;
     let failed = false;
     const retry = () => {
@@ -824,7 +823,7 @@ const rooms = (() => {
       built = false;
     const nearLimit = innerWidth < 740 ? 4 : 7;
     const taken = [],
-      groups = [0, 0, 0];
+      occupied = [{ x: point.x, z: point.z }];
     for (const p of board) {
       let [x, z, h, j, w, run, flying] = p.state;
       let a = s.avatars.get(p.id);
@@ -843,20 +842,41 @@ const rooms = (() => {
       if (hidden) continue;
       if (racing()) {
         if (z < startZ - courses[m.course].length - 1 || z > startZ + 1 || Math.abs(x) > 5) continue;
-        // Stagger overlapping racers visually. The collision lanes remain identical.
-        const lane = Math.round(x / laneWidth),
-          slot = groups[lane + 1]++;
-        const side = slot % 2 ? -1 : 1;
-        const same = Math.abs(lane * laneWidth - point.x) < 1.38;
-        x += side * (same ? 1.08 : 0.53);
-        z = Math.min(point.z - 0.32, z - 0.85) - Math.floor(slot / 2) * 1.65;
+        // Keep racers on the same cross-section of track. Advancing a teammate
+        // visually would put them inside gates before the matching jump arrives.
+        z = point.z;
       }
       const lerp = Math.hypot(a.x - x, a.z - z) > 8 ? 1 : 1 - Math.exp(-dt * 17);
       a.x += (x - a.x) * lerp;
       a.z += (z - a.z) * lerp;
       a.j += (j - a.j) * lerp;
+      if (racing()) a.z = z;
       a.h += shortest(h - a.h) * lerp;
-      const v = new V(a.x, 2.42 + a.j, a.z).add(raceOrigin()).project(camera);
+      let pxWorld = a.x,
+        pzWorld = a.z;
+      const fits = (x, z) =>
+        occupied.every((p) => Math.hypot(x - p.x, z - p.z) >= 1.04) &&
+        (racing() ? Math.abs(x) <= 4.46 : !blocked(x, z));
+      if (!fits(pxWorld, pzWorld)) {
+        const lane = Math.round(a.x / laneWidth) * laneWidth;
+        const options = racing()
+          ? [
+              [lane + 1.065, z],
+              [lane - 1.065, z],
+              [lane, z],
+            ]
+          : [
+              [a.x + 1.1, a.z],
+              [a.x - 1.1, a.z],
+              [a.x, a.z + 1.1],
+              [a.x, a.z - 1.1],
+            ];
+        const spot = options.find(([x, z]) => fits(x, z));
+        if (!spot) continue;
+        [pxWorld, pzWorld] = spot;
+      }
+      occupied.push({ x: pxWorld, z: pzWorld });
+      const v = new V(pxWorld, 2.42 + a.j, pzWorld).add(raceOrigin()).project(camera);
       const px = ((v.x + 1) * innerWidth) / 2,
         py = ((1 - v.y) * innerHeight) / 2;
       if (v.z < 0 || v.z >= 1 || px < 0 || py > innerHeight || px > innerWidth || py < 0) continue;
@@ -879,7 +899,23 @@ const rooms = (() => {
       if (!a.actor) continue;
       const actor = a.actor;
       actor.g.visible = true;
-      actor.g.position.set(a.x, 0.055 + a.j, a.z);
+      actor.g.position.set(pxWorld, 0.055 + a.j, pzWorld);
+      if (racing()) {
+        // Remote animation samples arrive later than local contacts. Hide only
+        // the overlapping obstacle on this client while a runner clears it.
+        for (const row of race.model.rows) {
+          if (!row.passed || Math.abs(row.center - race.dist) > 1.55) continue;
+          for (const part of row.parts) {
+            const d = Math.abs(pxWorld - part.userData.lane);
+            if (
+              d < 2.15 &&
+              (barrierTouches(part.userData.kind, a.j, p.state[9]) ||
+                (part.userData.kind === "v" && (d > 0.96 || p.state[9] > 0.72 || p.state[9] < 0.11)))
+            )
+              part.visible = false;
+          }
+        }
+      }
       actor.g.rotation.y = a.h;
       a.step += dt * (run ? 14 : 10) * w;
       pose(actor, a.step, w, run);

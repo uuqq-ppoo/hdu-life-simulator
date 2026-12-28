@@ -59,13 +59,92 @@ const wardrobe = (() => {
   let saved = read(),
     draft,
     studio;
-  const suitMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.71, metalness: 0 });
+  const suitMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.59, metalness: 0 });
   const ivory = "#fff7e7",
     ink = "#231c30",
     gold = "#ffba41",
     snow = "#fffefe";
   const mix = (a, b, t) => col(a).lerp(col(b), t);
   const power = (v, p) => Math.sign(v) * Math.abs(v) ** p;
+  // Paint the iris once per palette. Each eye follows a curved patch on the cheek.
+  const eyeMaps = new Map();
+  function irisMaterial(tone) {
+    if (eyeMaps.has(tone)) return eyeMaps.get(tone);
+    const map = canvasTex(384, 320, (c) => {
+      const [mid, light] = [
+        ["#774330", "#ffbc62"],
+        ["#39639b", "#82fafa"],
+        ["#784080", "#ffc0dc"],
+        ["#206665", "#7ff5bf"],
+      ][tone];
+      function oval(x, y, w, h, fill, rot = 0) {
+        c.fillStyle = fill;
+        c.beginPath();
+        c.ellipse(x, y, w, h, rot, 0, tau);
+        c.fill();
+      }
+      function gradient(y, h, stops) {
+        const g = c.createLinearGradient(0, y, 0, y + h);
+        for (const [p, col] of stops) g.addColorStop(p, col);
+        return g;
+      }
+      const border = new Path2D(
+        "M41 148 C72 43 222 7 313 97 Q336 122 330 159 C323 262 261 285 179 283 Q66 281 41 148Z",
+      );
+      c.save();
+      c.clip(border);
+      c.fillStyle = gradient(64, 205, [
+        [0, "#967c91"],
+        [0.44, "#fffbf5"],
+        [1, "#fff7ed"],
+      ]);
+      c.fillRect(0, 0, 384, 320);
+      oval(182, 151, 107, 135, "#2a172c");
+      oval(
+        182,
+        149,
+        94,
+        122,
+        gradient(70, 204, [
+          [0, "#171026"],
+          [0.38, "#322439"],
+          [0.72, mid],
+          [1, light],
+        ]),
+      );
+      c.globalAlpha = 0.38;
+      for (let i = 0; i < 19; i++) {
+        const a = (i - 9) * 0.136;
+        oval(182 + 72 * Math.sin(a), 158 + 94 * Math.cos(a), 2.1, 12 + 5 * Math.sin(i * 2), light, -a);
+      }
+      c.globalAlpha = 1;
+      oval(183, 138, 57, 85, "#21182e");
+      oval(177, 122, 40, 47, "#151124");
+      oval(149, 111, 32, 24, "#fffefd", -0.48);
+      oval(220, 207, 13, 11, "#fff8c6");
+      oval(240, 188, 5, 6, "#fff7d6");
+      oval(215, 96, 13, 8, "#9eacd8", 0.19);
+      oval(107, 179, 8, 9, "#fffafc");
+      c.restore();
+      c.fillStyle = "#2b1c30";
+      c.fill(
+        new Path2D(
+          "M36 161 C45 55 195 -8 298 65 Q335 91 361 56 Q363 83 341 104 Q353 111 372 97 Q361 129 332 138 C289 46 108 38 36 161Z",
+        ),
+      );
+      c.fill(new Path2D("M235 276 Q310 258 326 188 Q328 264 235 276Z"));
+    });
+    const mat = new T.MeshBasicMaterial({
+      map,
+      transparent: true,
+      depthWrite: false,
+      alphaTest: 0.08,
+      side: T.DoubleSide,
+    });
+    eyeMaps.set(tone, mat);
+    return mat;
+  }
+
   function avatar(look) {
     const {
       skin,
@@ -85,6 +164,7 @@ const wardrobe = (() => {
       parent?.add(j);
       return j;
     }
+    let shading = "neutral";
     function add(parent, geo, tint, x = 0, y = 0, z = 0, rz = 0, ry = 0, rx = 0) {
       if (!batches.has(parent)) batches.set(parent, { p: [], n: [], c: [], idx: [] });
       const { p, n, c, idx } = batches.get(parent),
@@ -98,8 +178,34 @@ const wardrobe = (() => {
       for (let i = 0; i < position.count; i++) {
         p.push(position.getX(i), position.getY(i), position.getZ(i));
         n.push(normal.getX(i), normal.getY(i), normal.getZ(i));
-        const f = 0.925 + 0.075 * normal.getY(i);
-        c.push(shade.r * f, shade.g * f, shade.b * f);
+        const x = position.getX(i),
+          y = position.getY(i),
+          z = position.getZ(i);
+        const ny = normal.getY(i);
+        let f = 0.91 + 0.09 * ny,
+          red = 0,
+          green = 0,
+          blue = 0;
+        if (shading === "skin") {
+          const heat = Math.exp(-(((Math.abs(x) - 0.207) / 0.075) ** 2 + ((y + 0.138) / 0.042) ** 2));
+          const warm = 0.3 * heat + (1 - Math.max(0, ny)) * 0.043;
+          f *= 1 - 0.36 * smooth(clamp((y - 0.03) / 0.15, 0, 1));
+          red = warm * (1 - shade.r);
+          green = -warm * shade.g;
+          blue = -warm * shade.b * 0.57;
+        } else if (shading === "hair") {
+          const ridge = 0.171 + 0.038 * Math.cos(x * 12 + z * 4) + 0.026 * x;
+          const sheen = Math.exp(-(((y - ridge) / 0.055) ** 2)) * (0.67 + 0.33 * Math.sin(x * 154 + z * 66));
+          const fleck = Math.exp(-(((y - ridge + 0.014) / 0.018) ** 2)) * Math.max(0, Math.cos(x * 91 + z * 92));
+          const shine = (0.061 * sheen + 0.046 * fleck + 0.019 * Math.max(0, ny)) * (1 - shade.r * 0.75);
+          red = shine;
+          green = shine * 0.81;
+          blue = shine * 1.2;
+          f *= 0.69 + 0.38 * smooth(clamp((y + 0.22) / 0.4, 0, 1));
+        } else if (shading === "cloth") {
+          f *= 0.86 + 0.14 * clamp((y + 0.07) * 5, 0, 1);
+        }
+        c.push(shade.r * f + red, shade.g * f + green, shade.b * f + blue);
       }
       for (const k of geo.index.array) idx.push(offset + k);
     }
@@ -159,6 +265,10 @@ const wardrobe = (() => {
       arms = [],
       eyes = [],
       sides = [-1, 1];
+    pelvis.scale.x = 0.92;
+    face.scale.set(0.921, 0.865, 0.862);
+    face.position.y = 0.864;
+    shading = "skin";
     // Soft jaw, full cheeks, blush, curved smile, two-tone irises with catchlights.
     form(
       face,
@@ -181,49 +291,62 @@ const wardrobe = (() => {
         [0.305, 0.174, 0.166],
         [0.34, 0],
       ],
-      40,
+      80,
     );
+    shading = "neutral";
     const blush = mix(skin, "#ed5159", 0.5);
     for (const s of sides) {
       oval(face, skin, s * 0.347, -0.088, 0, 0.126, 0.169, 0.119);
       oval(face, blush, s * 0.366, -0.086, 0.04, 0.065, 0.094, 0.049);
-      oval(face, blush, s * 0.22, -0.144, 0.242, 0.096, 0.039, 0.013, 0, s * 0.674);
-      const eye = joint(face, s * 0.137, -0.061, 0.3005);
-      eye.rotation.y = s * 0.36;
+      const eye = joint(face, s * 0.139, -0.061, 0);
       eyes.push(eye);
-      oval(eye, ink, 0, 0, 0.002, 0.084, 0.121, 0.033, 0, 0, 0, 0.84, 20);
-      oval(eye, "#91503a", 0, -0.024, 0.014, 0.067, 0.063, 0.017);
-      oval(eye, "#321f36", 0, 0.006, 0.018, 0.063, 0.079, 0.014);
-      oval(eye, "#fbb860", 0.013, -0.037, 0.021, 0.029, 0.013, 0.009, -0.19);
-      oval(eye, snow, -0.018, 0.025, 0.024, 0.026, 0.027, 0.009);
-      oval(eye, ivory, 0.018, -0.019, 0.025, 0.01, 0.01, 0.006);
-      pipe(
-        eye,
-        ink,
+      const patch = new T.PlaneGeometry(0.216, 0.163, 16, 12),
+        pos = patch.attributes.position;
+      for (let k = 0; k < pos.count; k++) {
+        const x = pos.getX(k),
+          y = pos.getY(k),
+          u = 0.139 + x,
+          v = y - 0.061;
+        const z = 0.334 - 0.99 * u * u - 0.96 * u ** 4 - 0.718 * v * v - 0.011 * Math.max(0, -v - 0.09);
+        pos.setXYZ(k, s * x, y, z);
+      }
+      const painted = new T.Mesh(patch, irisMaterial([0, 0, 3, 0, 2, 1, 1, 2][look.hairColor]));
+      painted.renderOrder = 1;
+      eye.add(painted);
+      lock(
+        face,
+        mix(ink, hair, 0.24),
         [
-          [-s * 0.031, 0.042, 0.011],
-          [0, 0.059, 0.008],
-          [s * 0.036, 0.045, 0.012],
-          [s * 0.053, 0.05, 0.009],
+          [s * 0.064, 0.063, 0.329],
+          [s * 0.129, 0.081, 0.307],
+          [s * 0.183, 0.081, 0.291],
+          [s * 0.22, 0.063, 0.279],
         ],
+        0.012,
         0.007,
       );
-      pipe(
-        face,
-        mix(ink, hair, 0.35),
-        [
-          [s * 0.075, 0.048, 0.32],
-          [s * 0.129, 0.063, 0.304],
-          [s * 0.18, 0.053, 0.279],
-        ],
-        0.01,
-      );
+      for (let i = 0; i < 3; i++) {
+        const u = 0.194 + 0.024 * i;
+        oval(
+          face,
+          mix(skin, "#d4645f", 0.59),
+          s * u,
+          -0.149 + 0.006 * i,
+          0.313 - u * u * 1.47,
+          0.008,
+          0.023,
+          0.007,
+          -s * 0.46,
+          s * 0.76,
+        );
+      }
+
       if (look.glasses) {
         const sun = look.glasses === 2;
-        const frame = new T.TorusGeometry(0.108, 0.009, 7, 32).scale(1, sun ? 0.72 : 0.94, 1);
+        const frame = new T.TorusGeometry(0.115, 0.007, 7, 32).scale(1, sun ? 0.72 : 0.94, 1);
         add(face, frame, ink, s * 0.137, -0.058, 0.346, 0, s * 0.19);
         if (sun) {
-          oval(face, "#1d2c4c", s * 0.137, -0.058, 0.346, 0.219, 0.16, 0.027, 0, s * 0.19);
+          oval(face, "#1d2c4c", s * 0.137, -0.058, 0.346, 0.232, 0.173, 0.027, 0, s * 0.19);
           oval(face, "#5e82a1", s * 0.137 - 0.027, -0.034, 0.369, 0.044, 0.012, 0.005, 0.8);
         }
         pipe(
@@ -288,21 +411,25 @@ const wardrobe = (() => {
         tone,
       );
     }
+    shading = "hair";
     const bob = look.hair === 1,
       parted = look.hair === 4,
       cap = look.hat >= 2;
-    const highlight = mix(hair, "#cf98a8", 0.075),
-      low = mix(hair, ink, 0.21);
-    oval(face, low, 0, 0.058, -0.105, 0.789, 0.707, 0.635, 0, 0, 0, 0.92, 26);
-    oval(face, hair, 0, 0.208, -0.019, 0.779, 0.463, 0.716, 0, 0, 0, 0.91, 28);
-    if (bob) oval(face, low, 0, -0.11, -0.171, 0.757, 0.514, 0.448, 0, 0, 0, 0.6, 24);
-    for (let j = -4; j <= 4; j++) {
-      const a = j * 0.338,
+    // A cap compresses the hair above the temples, not the face or accessories.
+    const scalp = joint(face);
+    if (cap) scalp.scale.set(0.951, 0.868, 0.935);
+    const highlight = mix(hair, "#cf98a8", 0.047),
+      low = mix(hair, ink, 0.28);
+    oval(scalp, low, 0, 0.058, -0.105, 0.789, 0.707, 0.635, 0, 0, 0, 0.92, 26);
+    oval(scalp, hair, 0, 0.208, -0.019, 0.779, 0.463, 0.716, 0, 0, 0, 0.91, 28);
+    if (bob) oval(scalp, low, 0, -0.11, -0.171, 0.757, 0.514, 0.448, 0, 0, 0, 0.6, 24);
+    for (let j = -7; j <= 7; j++) {
+      const a = j * 0.212,
         x = Math.sin(a),
         z = -Math.cos(a);
-      const end = bob ? -0.389 + 0.018 * Math.abs(j) : -0.29 + 0.015 * Math.abs(j) + Math.sin(j * 3.4) * 0.026;
+      const end = bob ? -0.389 + 0.018 * Math.abs(j) : -0.29 + 0.015 * Math.abs(j) + Math.sin(j * 2.3) * 0.046;
       lock(
-        face,
+        scalp,
         j % 3 ? hair : highlight,
         [
           [x * 0.13, 0.368, z * 0.17],
@@ -310,14 +437,14 @@ const wardrobe = (() => {
           [x * 0.374, 0.015, z * 0.365 - 0.056],
           [x * (bob ? 0.37 : 0.286), end, z * (bob ? 0.319 : 0.228) - 0.06],
         ],
-        0.108,
-        bob ? 0.077 : 0.061,
+        0.078,
+        bob ? 0.071 : 0.057,
         [x, 0, z],
       );
     }
     for (const s of sides) {
       lock(
-        face,
+        scalp,
         hair,
         [
           [s * 0.158, 0.347, 0.112],
@@ -330,7 +457,7 @@ const wardrobe = (() => {
       );
       if (bob)
         lock(
-          face,
+          scalp,
           highlight,
           [
             [s * 0.242, 0.259, 0.093],
@@ -342,29 +469,101 @@ const wardrobe = (() => {
           0.057,
         );
     }
-    const bangs = parted
-      ? [-0.34, -0.277, -0.194, 0.165, 0.25, 0.347]
-      : [-0.334, -0.261, -0.161, -0.073, 0.063, 0.182, 0.285, 0.342];
-    bangs.forEach((x, i) => {
-      const side = Math.sign(x),
-        y = parted ? 0.123 - Math.abs(x) * 0.37 : 0.058 - 0.59 * x * x + 0.032 * Math.sin(i * 2.5);
-      const u = parted ? x * 0.15 : x * 0.46 + 0.084;
-      lock(
-        face,
-        i % 3 === 1 ? highlight : hair,
-        [
-          [u, 0.359, 0.069],
-          [u * 0.59 + x * 0.41, 0.287, 0.25 - 0.44 * x * x],
-          [x * 0.85, y + 0.086, 0.352 - x * x * 1.34],
-          [x, y, 0.335 - x * x * 1.55],
-        ],
-        parted ? 0.118 : 0.093,
-        0.058,
-      );
+    // Individually swept, overlapping ribbons converge on the part.
+    const part = parted ? -0.018 : 0.127;
+    const fringe = parted
+      ? [-0.341, -0.307, -0.259, -0.18, -0.119, 0.087, 0.154, 0.239, 0.305, 0.349]
+      : [-0.35, -0.313, -0.263, -0.215, -0.146, -0.071, -0.018, 0.052, 0.102, 0.172, 0.245, 0.32, 0.347];
+    fringe.forEach((x, i) => {
+      const s = x < part ? -1 : 1;
+      const y = parted
+        ? 0.166 - 0.42 * Math.abs(x) + 0.017 * Math.cos(i)
+        : 0.123 - 0.84 * x * x + 0.031 * Math.cos(i * 2.52) - 0.013 * (i % 3);
+      const u = part * 0.86 + x * 0.14;
+      const xx = x * 0.88 + u * 0.12;
+      const offset = i % 2 ? 0.011 : 0;
+      const tip = 0.367 - x * x * 1.33 + offset;
+      const controls = [
+        [u, 0.367, 0.084],
+        [u * 0.57 + x * 0.43, 0.324 - 0.19 * x * x, 0.251 - 0.48 * x * x],
+        [xx, 0.184 + 0.02 * Math.cos(i * 2.52), 0.35 - xx * xx * 1.27 + offset],
+        [x + 0.016 * s, y + 0.049, 0.365 - x * x * 1.27 + offset],
+        [x - 0.019 * s, y - 0.012, tip],
+      ];
+      lock(scalp, i % 3 === 0 ? highlight : hair, controls, parted ? 0.081 : 0.062, 0.037, [x * 1.9, 0, 1]);
+      if (i % 2 === 1) {
+        lock(
+          scalp,
+          mix(hair, highlight, 0.7),
+          [
+            [xx, 0.198, 0.369 - xx * xx * 1.24],
+            [x + 0.022 * s, y + 0.045, tip + 0.012],
+            [x + 0.016 * s, y - 0.031, tip + 0.008],
+          ],
+          0.011,
+          0.008,
+          [x * 1.9, 0, 1],
+        );
+      }
     });
+    for (const s of sides) {
+      // Short flyaways silhouette the sides, longer layered locks on the back.
+      for (let j = 0; j < 4; j++) {
+        const z = -0.048 - j * 0.069;
+        lock(
+          scalp,
+          j % 2 ? low : hair,
+          [
+            [s * 0.243, 0.27, z * 0.69],
+            [s * (0.368 - 0.009 * j), 0.11, z],
+            [s * (0.384 - 0.014 * j), -0.046, z - 0.021],
+            [s * (0.425 - 0.027 * j), -0.163 - 0.021 * j, z - 0.055],
+          ],
+          0.062,
+          0.036,
+          [s, 0, -0.32],
+        );
+      }
+      if (!cap)
+        for (let j = 0; j < 3; j++) {
+          lock(
+            scalp,
+            j === 1 ? highlight : hair,
+            [
+              [part, 0.39, -0.04],
+              [s * 0.13, 0.403, 0.067 - j * 0.122],
+              [s * 0.288, 0.301, 0.116 - j * 0.145],
+              [s * 0.362, 0.19, 0.155 - j * 0.18],
+            ],
+            0.078,
+            0.04,
+            [s * 0.56, 1, 0],
+          );
+        }
+    }
+    if ((bob || look.hair === 2 || look.hair === 3) && !cap) {
+      const pin = joint(scalp, -0.292, 0.076, 0.251);
+      pin.rotation.y = -0.77;
+      for (let i = 0; i < 5; i++) {
+        const a = (tau * i) / 5;
+        oval(
+          pin,
+          i % 2 ? ivory : "#ffcad6",
+          0.026 * Math.sin(a),
+          0.026 * Math.cos(a),
+          0.021,
+          0.038,
+          0.053,
+          0.019,
+          -a,
+        );
+      }
+      oval(pin, gold, 0, 0, 0.034, 0.035, 0.035, 0.018);
+    }
+
     if (!cap) {
       lock(
-        face,
+        scalp,
         hair,
         [
           [-0.036, 0.342, -0.057],
@@ -376,7 +575,7 @@ const wardrobe = (() => {
         0.04,
       );
       lock(
-        face,
+        scalp,
         highlight,
         [
           [0.03, 0.343, -0.022],
@@ -430,13 +629,21 @@ const wardrobe = (() => {
           oval(bun, accent, s * 0.367 + k * 0.043, 0.273, -0.034, 0.132, 0.082, 0.069, k * 0.44);
         oval(bun, ivory, s * 0.367, 0.273, 0.003, 0.058, 0.055, 0.037);
       }
+    shading = "neutral";
     if (look.hat === 1) {
       const band = [];
       for (let i = 0; i <= 12; i++) {
         const a = (i * PI) / 12;
         band.push([0.424 * Math.cos(a), 0.463 * Math.sin(a), -0.045]);
       }
-      pipe(face, ink, band, 0.033, 10);
+      pipe(face, ink, band, 0.04, 12);
+      pipe(
+        face,
+        accent,
+        band.map(([x, y, z]) => [x * 1.037, y * 1.023, z - 0.031]),
+        0.012,
+        8,
+      );
       pipe(
         face,
         ivory,
@@ -445,6 +652,10 @@ const wardrobe = (() => {
         10,
       );
       for (const s of sides) {
+        const ear = joint(face, s * 0.469, -0.047, -0.018);
+        add(ear, new T.TorusGeometry(0.109, 0.009, 6, 28), accent, s * 0.028, 0, 0, 0, PI * 0.5);
+        for (let i = 0; i < 4; i++)
+          rounded(face, ink, s * 0.471, -0.065 + i * 0.017, -0.129, 0.026, 0.007, 0.009);
         oval(face, ink, s * 0.4, -0.047, -0.018, 0.146, 0.27, 0.238, 0, 0, 0, 0.75, 18);
         oval(face, ivory, s * 0.462, -0.047, -0.018, 0.122, 0.257, 0.227, 0, 0, 0, 0.76, 20);
         oval(face, accent, s * 0.516, -0.047, -0.018, 0.028, 0.171, 0.16);
@@ -472,6 +683,22 @@ const wardrobe = (() => {
       );
       oval(face, accent, 0, 0.13, 0.331, 0.704, 0.062, 0.452, 0, 0, 0.11, 0.78, 28);
       oval(face, ivory, 0, 0.489, 0, 0.067, 0.041, 0.067);
+      for (let k = 0; k < 6; k++) {
+        const a = (k * PI) / 3;
+        pipe(
+          face,
+          mix(accent, ivory, 0.19),
+          [
+            [0.415, 0.154],
+            [0.419, 0.24],
+            [0.351, 0.349],
+            [0.236, 0.435],
+            [0.123, 0.476],
+            [0, 0.49],
+          ].map(([r, h]) => [Math.sin(a) * r, h, -0.018 + Math.cos(a) * r * 0.975]),
+          0.004,
+        );
+      }
       for (const s of sides) {
         rounded(face, ivory, s * 0.038, 0.275, 0.379, 0.03, 0.131, 0.028, 0, 0, -0.49);
         oval(face, ink, s * 0.214, 0.265, -0.35, 0.03, 0.033, 0.015, 0, -s * 0.47);
@@ -481,7 +708,13 @@ const wardrobe = (() => {
     } else if (look.hat === 3) {
       oval(face, accent, 0.025, 0.323, -0.034, 0.935, 0.375, 0.842, -0.14, 0, -0.14, 0.85, 32);
       oval(face, accent, 0.041, 0.503, -0.016, 0.059, 0.083, 0.059, -0.16);
-      oval(face, gold, 0.321, 0.278, 0.286, 0.09, 0.095, 0.039, 0, 0.68);
+      const flower = joint(face, 0.308, 0.257, 0.302);
+      flower.rotation.y = 0.68;
+      for (let k = 0; k < 5; k++) {
+        const a = (k * tau) / 5;
+        oval(flower, "#ff8ea5", 0.034 * Math.sin(a), 0.034 * Math.cos(a), 0, 0.054, 0.084, 0.037, -a);
+      }
+      oval(flower, gold, 0, 0, 0.017, 0.055, 0.055, 0.031);
     }
 
     const varsity = look.top === 0,
@@ -491,8 +724,9 @@ const wardrobe = (() => {
     const sleeve = varsity ? ivory : coat;
     const trim = look.topColor === 5 ? ink : gold;
     const twoTone = mix(pants, ivory, 0.16);
+    shading = "cloth";
     // Ribbing, fitted shoulders, dropped hems and a folded collar.
-    oval(upper, skin, 0, 0.51, 0, 0.189, 0.257, 0.183);
+    oval(upper, skin, 0, 0.577, 0, 0.19, 0.245, 0.183);
     rounded(pelvis, pants, 0, -0.022, 0, 0.424, 0.141, 0.258);
     form(upper, coat, 0, 0, 0, [
       [0.01, 0],
@@ -529,7 +763,7 @@ const wardrobe = (() => {
       }
     } else if (varsity) {
       oval(upper, dark, 0, 0.499, 0, 0.334, 0.104, 0.299);
-      oval(upper, ivory, 0, 0.516, 0, 0.332, 0.022, 0.302);
+
       pipe(
         upper,
         seam,
@@ -555,7 +789,8 @@ const wardrobe = (() => {
           0.011,
         );
     } else {
-      oval(upper, seam, 0, 0.504, 0, 0.292, 0.081, 0.273);
+      oval(upper, seam, 0, 0.528, 0, 0.323, 0.064, 0.281);
+      oval(upper, coat, 0, 0.547, 0, 0.285, 0.039, 0.256);
       for (const y of [0.199, 0.248]) oval(upper, seam, 0, y, 0, 0.517, 0.022, 0.375, 0, 0, 0, 0.88, 24);
     }
     // A varsity letter sewn to the left chest.
@@ -564,6 +799,86 @@ const wardrobe = (() => {
       bz = hoodie ? 0.181 : 0.163;
     for (const s of sides) rounded(upper, seam, bx + s * 0.025, by, bz - s * bx * 0.08, 0.016, 0.074, 0.014);
     rounded(upper, seam, bx, by, bz, 0.056, 0.014, 0.015, 0, bx * 1.9);
+    for (const s of sides) {
+      if (varsity) {
+        // Folded stand collar, contrasting piping and enamel press studs.
+        pipe(
+          upper,
+          coat,
+          [
+            [s * 0.014, 0.48, 0.163],
+            [s * 0.116, 0.538, 0.126],
+            [s * 0.146, 0.549, -0.015],
+            [s * 0.084, 0.538, -0.112],
+            [0, 0.539, -0.131],
+          ],
+          0.026,
+        );
+        pipe(
+          upper,
+          ivory,
+          [
+            [s * 0.022, 0.493, 0.184],
+            [s * 0.117, 0.557, 0.146],
+            [s * 0.159, 0.567, -0.025],
+            [0, 0.556, -0.144],
+          ],
+          0.008,
+        );
+        pipe(
+          upper,
+          trim,
+          [
+            [s * 0.029, 0.055, 0.175],
+            [s * 0.114, 0.057, 0.156],
+            [s * 0.204, 0.057, 0.101],
+            [s * 0.246, 0.057, 0],
+          ],
+          0.006,
+        );
+        pipe(
+          upper,
+          dark,
+          [
+            [s * 0.117, 0.111, 0.178],
+            [s * 0.181, 0.2, 0.137],
+          ],
+          0.009,
+        );
+      }
+      if (hoodie) {
+        pipe(
+          upper,
+          ivory,
+          [
+            [s * 0.044, 0.541, 0.181],
+            [s * 0.158, 0.557, 0.105],
+            [s * 0.193, 0.564, -0.079],
+            [s * 0.066, 0.576, -0.207],
+          ],
+          0.022,
+        );
+        oval(upper, ink, s * 0.059, 0.484, 0.196, 0.036, 0.034, 0.019);
+      }
+      if (look.bag === 1)
+        pipe(
+          upper,
+          mix(bagColor, ivory, 0.3),
+          [
+            [s * 0.189, 0.192, 0.161],
+            [s * 0.171, 0.34, 0.19],
+            [s * 0.165, 0.456, 0.163],
+          ],
+          0.007,
+        );
+    }
+    if (varsity) {
+      for (let j = 0; j < 5; j++)
+        oval(upper, ivory, 0.018, 0.088 + j * 0.083, j < 2 ? 0.201 : 0.186, 0.019, 0.018, 0.013);
+      for (let j = 0; j < 3; j++)
+        oval(upper, trim, -0.077 - 0.022 * j, 0.35 + 0.014 * j, 0.172 - 0.008 * j, 0.014, 0.034, 0.012, -0.52);
+    }
+
     let pleats;
     if (skirt) {
       const pleat = grid(5, 64, (u, a, j) => {
@@ -586,6 +901,7 @@ const wardrobe = (() => {
       const hip = joint(pelvis, s * 0.119, -0.003),
         knee = joint(hip, 0, -0.322),
         ankle = joint(knee, 0, -0.323);
+      hip.scale.y = 1.105;
       legs.push({ hip, knee, ankle, s });
       ankle.rotation.y = 0.115 * s;
       hip.rotation.z = 0.036 * s;
@@ -622,6 +938,10 @@ const wardrobe = (() => {
           [0.065, 0.074, 0.091],
           [0.071, 0],
         ]);
+        const pocket = mix(pants, ink, 0.17);
+        rounded(hip, pocket, s * 0.112, -0.183, -0.015, 0.042, 0.164, 0.211, 0, 0, 0.09);
+        rounded(hip, twoTone, s * 0.132, -0.136, -0.011, 0.018, 0.028, 0.214, 0, 0, 0.07);
+        rounded(hip, trim, s * 0.144, -0.155, -0.055, 0.013, 0.052, 0.022);
         rounded(knee, mix(pants, ink, 0.24), 0, -0.224, 0, 0.184, 0.088, 0.211);
         rounded(knee, ivory, 0, -0.282, 0, 0.158, 0.056, 0.16);
         pipe(
@@ -646,17 +966,24 @@ const wardrobe = (() => {
         );
       }
       // Layered trainers with heel tabs, toe caps and contrasting soles.
+      for (let j = 0; j < 3; j++) {
+        rounded(ankle, shoes, 0, -0.121, -0.067 + j * 0.096, 0.178, 0.017, 0.056);
+        rounded(ankle, ivory, s * 0.113, -0.021, 0.089 - j * 0.039, 0.017, 0.062, 0.018, 0, 0, 0.6);
+      }
       rounded(ankle, shoes, 0, -0.101, 0.053, 0.23, 0.046, 0.363);
       rounded(ankle, ivory, 0, -0.074, 0.057, 0.237, 0.072, 0.368);
       rounded(ankle, shoes, 0, -0.017, 0.029, 0.223, 0.156, 0.317);
       oval(ankle, ivory, 0, -0.023, 0.15, 0.217, 0.102, 0.172, 0, 0, 0, 0.69);
+      rounded(ankle, mix(shoes, ink, 0.27), 0, -0.013, -0.13, 0.182, 0.062, 0.023);
+      rounded(ankle, trim, 0, 0.008, -0.151, 0.069, 0.033, 0.014);
       rounded(ankle, ivory, 0, 0.026, -0.128, 0.077, 0.074, 0.021);
       for (let k = 0; k < 3; k++)
         rounded(ankle, ivory, 0, 0.064 - k * 0.013, 0.068 + k * 0.032, 0.128, 0.015, 0.019);
       for (const v of [-1, 1]) rounded(ankle, ivory, v * 0.11, -0.017, 0.013, 0.011, 0.025, 0.123, 0, 0, 0.27);
-      const shoulder = joint(upper, s * 0.254, 0.409, 0),
+      const shoulder = joint(upper, s * 0.273, 0.409, 0),
         elbow = joint(shoulder, 0, -0.223, 0),
         hand = joint(elbow, 0, -0.246, 0.015);
+      shoulder.scale.y = 1.072;
       arms.push({ shoulder, elbow, s, hand });
       oval(shoulder, sleeve, 0, -0.064, 0, 0.212, 0.344, 0.237, 0, 0, 0, 0.78, 18);
       oval(
@@ -699,6 +1026,7 @@ const wardrobe = (() => {
       oval(hand, skin, 0, 0, 0, 0.151, 0.172, 0.155, 0, 0, 0, 0.85);
       oval(hand, skin, -s * 0.059, 0.018, 0.047, 0.069, 0.093, 0.062);
     }
+    shading = "neutral";
     const lining = mix(ink, bagColor, 0.31),
       pocket = mix(bagColor, ivory, 0.21);
     if (look.bag === 1) {
@@ -744,10 +1072,27 @@ const wardrobe = (() => {
         ],
         0.015,
       );
+      for (const side of sides) {
+        const seam = mix(bagColor, ivory, 0.44);
+        pipe(
+          pack,
+          seam,
+          [
+            [side * 0.176, -0.154, -0.102],
+            [side * 0.193, 0.082, -0.113],
+            [side * 0.135, 0.191, -0.119],
+            [side * 0.044, 0.2, -0.13],
+          ],
+          0.008,
+        );
+        rounded(pack, lining, side * 0.178, 0.014, -0.148, 0.039, 0.075, 0.014, side * 0.12);
+        rounded(pack, gold, side * 0.18, 0.011, -0.157, 0.024, 0.03, 0.012, side * 0.12);
+      }
       rounded(pack, lining, 0, -0.009, -0.013, 0.447, 0.465, 0.192);
       rounded(pack, bagColor, 0, -0.012, -0.064, 0.431, 0.457, 0.216);
       rounded(pack, lining, 0, -0.091, -0.129, 0.36, 0.209, 0.135);
       rounded(pack, pocket, 0, -0.099, -0.151, 0.352, 0.181, 0.129);
+      for (let k = -5; k <= 5; k++) rounded(pack, ivory, k * 0.023, -0.156, -0.207, 0.013, 0.004, 0.006);
       rounded(pack, ivory, 0, -0.062, -0.214, 0.273, 0.016, 0.013);
       rounded(pack, lining, 0.116, -0.083, -0.222, 0.02, 0.059, 0.014, -0.136);
       rounded(pack, ivory, 0, 0.081, -0.173, 0.195, 0.091, 0.016);
@@ -760,6 +1105,49 @@ const wardrobe = (() => {
       rounded(pack, ink, -0.059, 0.059, -0.185, 0.031, 0.01, 0.009);
       oval(pack, ivory, 0.209, -0.101, -0.05, 0.092, 0.202, 0.115, 0, 0, 0, 0.63);
       rounded(pack, coat, 0.209, 0.01, -0.05, 0.069, 0.045, 0.069);
+      // Back pocket zip, enamel campus-mountain patch, stitching and pull cord.
+      const tab = joint(pack, -0.073, -0.112, -0.217);
+      oval(tab, ink, 0, 0, 0, 0.096, 0.063, 0.014);
+      oval(tab, ivory, 0, 0, -0.006, 0.088, 0.055, 0.01);
+      oval(tab, coat, 0, 0, -0.01, 0.078, 0.047, 0.009);
+      pipe(
+        tab,
+        ivory,
+        [
+          [-0.026, -0.009, -0.016],
+          [-0.012, 0.011, -0.016],
+          [0.003, -0.005, -0.016],
+          [0.013, 0.007, -0.016],
+          [0.024, -0.01, -0.016],
+        ],
+        0.003,
+      );
+      oval(tab, gold, 0.017, 0.011, -0.017, 0.011, 0.011, 0.005);
+      pipe(
+        pack,
+        lining,
+        [
+          [0.117, -0.081, -0.231],
+          [0.116, -0.128, -0.237],
+          [0.103, -0.114, -0.234],
+          [0.11, -0.082, -0.229],
+        ],
+        0.005,
+      );
+      for (const side of sides) {
+        pipe(
+          pack,
+          lining,
+          [
+            [side * 0.184, -0.17, -0.134],
+            [side * 0.191, 0.021, -0.142],
+            [side * 0.139, 0.176, -0.133],
+            [side * 0.044, 0.202, -0.134],
+          ],
+          0.007,
+        );
+        oval(pack, gold, side * 0.156, 0.075, -0.155, 0.024, 0.025, 0.021);
+      }
     } else if (look.bag === 2) {
       pipe(
         upper,
@@ -860,6 +1248,28 @@ const wardrobe = (() => {
   // Swing the pleated fabric with each thigh. The front and back hems
   // follow the advancing and retreating leg respectively.
   function drape(a) {
+    // Fit the foot soles after all animation layers, including slide and land.
+    const movingLow = a.pelvis.position.y < 0.6;
+    a.pelvis.position.y += movingLow ? 0.045 : 0.084;
+    let floor = Infinity;
+    for (const { hip, knee, ankle } of a.legs) {
+      ankle.updateWorldMatrix(true, false);
+      const m = ankle.matrixWorld.elements;
+      const dy = m[13] - a.g.position.y;
+      const low = dy - 0.127 * m[5] - 0.095 * Math.abs(m[1]) + Math.min(-0.091 * m[9], 0.202 * m[9]);
+      floor = Math.min(floor, low);
+    }
+    const lift = Math.max(0, (0.036 - floor) / a.g.scale.y);
+    a.pelvis.position.y += lift;
+    a.pack.position.z = movingLow ? -0.177 : -0.221;
+    a.pack.rotation.x = movingLow ? 0.19 : 0;
+    if (movingLow) {
+      a.pack.scale.y = 0.83;
+      a.pack.position.y = 0.251;
+      a.tail.rotation.x = 0.48;
+    } else a.pack.scale.y = 1;
+    a.face.rotation.x = clamp(a.face.rotation.x, -0.41, 0.68);
+
     const cloth = a.pleats;
     if (!cloth) return;
     const pos = cloth.geometry.attributes.position,
@@ -881,6 +1291,7 @@ const wardrobe = (() => {
   }
   let tab = 0,
     angle = 0,
+    closeup = false,
     running = false,
     turn,
     drag,
@@ -896,8 +1307,8 @@ const wardrobe = (() => {
       l.position.set(x, y, z);
       scene.add(l);
     }
-    softbox(-3, 5, 4, "#fff2df", 1.87);
-    softbox(2, 2, -3, "#d6ecff", 2.48);
+    softbox(-3, 4, 4, "#fff2df", 1.57);
+    softbox(2, 3, -3, "#bfdcff", 2.7);
     softbox(2, 0, 4, "#e0eeff", 0.45);
     const canvas = renderer.domElement;
     canvas.setAttribute("aria-label", "人物试穿预览，左右拖动旋转");
@@ -944,12 +1355,17 @@ const wardrobe = (() => {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
-    const pixel = Math.min(devicePixelRatio * 1.35, 2);
+    const pixel = Math.min(Math.max(devicePixelRatio * 1.35, 1.8), 2.5);
     if (canvas.width !== Math.floor(w * pixel) || canvas.height !== Math.floor(h * pixel))
       renderer.setSize(Math.floor(w * pixel), Math.floor(h * pixel), false);
     cam.aspect = w / h;
-    cam.position.set(0, 1.32, Math.max(4.55, 2.31 / cam.aspect));
-    cam.lookAt(0, 1, 0);
+    if (closeup) {
+      cam.position.set(0, 1.84, Math.max(2.51, 2.13 / cam.aspect));
+      cam.lookAt(0, 1.61, 0);
+    } else {
+      cam.position.set(0, 1.36, Math.max(4.77, 2.35 / cam.aspect));
+      cam.lookAt(0, 1.073, 0);
+    }
     cam.updateProjectionMatrix();
     if (turn !== null) angle += shortest(turn - angle) * 0.24;
     mannequin(actor, angle, running, clock);
@@ -960,8 +1376,8 @@ const wardrobe = (() => {
     const { renderer, scene, cam, canvas } = studio;
     renderer.setSize(256, 208, false);
     cam.aspect = 256 / 208;
-    cam.position.set(0, 1.68, 2.2);
-    cam.lookAt(0, 1.515, 0);
+    cam.position.set(0, 1.79, 2.24);
+    cam.lookAt(0, 1.624, 0);
     cam.updateProjectionMatrix();
     for (const { look } of presets) {
       const model = avatar(look);
@@ -980,9 +1396,7 @@ const wardrobe = (() => {
   function controls() {
     const box = $("#closetChoices");
     box.innerHTML = "";
-    document
-      .querySelectorAll("#closetTabs button")
-      .forEach((b, i) => b.setAttribute("aria-pressed", i === tab));
+    document.querySelectorAll("#closetTabs button").forEach((b, i) => b.setAttribute("aria-pressed", i === tab));
     if (tab === 0) {
       const grid = document.createElement("div");
       grid.className = "outfits";
@@ -1061,6 +1475,7 @@ const wardrobe = (() => {
     if (!ready || race.active || panel.open) return;
     draft = { ...saved };
     running = false;
+    closeup = false;
     tab = 0;
     angle = -0.28;
     turn = null;
@@ -1070,7 +1485,7 @@ const wardrobe = (() => {
       "我的衣柜",
       `<div id="closet">
  <div id="fitting"><div id="outfitName"></div><div id="stage"></div>
- <div id="mirror"><button id="turnLook" title="转身看背面">${icon("spin")} 转身</button><button id="tryRun" aria-pressed="false">${icon("sprint")} 试跑</button></div>
+ <button id="portrait" aria-pressed="false">看细节</button><div id="mirror"><button id="turnLook" title="转身看背面">${icon("spin")} 转身</button><button id="tryRun" aria-pressed="false">${icon("sprint")} 试跑</button></div>
  </div>
  <div id="rack">
  <div id="closetTabs">${sections.map(([name]) => "<button>" + name + "</button>").join("")}</div>
@@ -1091,6 +1506,12 @@ const wardrobe = (() => {
             $("#closetChoices").scrollTop = 0;
           }),
       );
+    $("#portrait").onclick = () => {
+      closeup = !closeup;
+      $("#portrait").textContent = closeup ? "看全身" : "看细节";
+      $("#portrait").setAttribute("aria-pressed", closeup);
+      $("#fitting").classList.toggle("detail", closeup);
+    };
     $("#tryRun").onclick = () => {
       running = !running;
       $("#tryRun").setAttribute("aria-pressed", running);
@@ -1105,8 +1526,7 @@ const wardrobe = (() => {
       changed();
     };
     $("#shuffle").onclick = () => {
-      for (const k of Object.keys(names))
-        draft[k] = Math.floor(Math.random() * (swatches[k] || cuts[k]).length);
+      for (const k of Object.keys(names)) draft[k] = Math.floor(Math.random() * (swatches[k] || cuts[k]).length);
       turn = -0.25;
       changed();
     };
