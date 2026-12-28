@@ -1184,7 +1184,18 @@ const wardrobe = (() => {
       drape(peer);
     }
   }
+  // Network outfits use bounded indices only. No remote colours or assets.
+  const fields = Object.keys(names);
   return {
+    outfit: () => fields.map((k) => saved[k]),
+    validOutfit: (values) =>
+      Array.isArray(values) &&
+      values.length === fields.length &&
+      fields.every(
+        (k, i) => Number.isInteger(values[i]) && values[i] >= 0 && values[i] < (cuts[k] || swatches[k]).length,
+      ),
+    friend: (values) => avatar(Object.fromEntries(fields.map((k, i) => [k, values[i]]))),
+    dispose,
     open,
     equip,
     draw,

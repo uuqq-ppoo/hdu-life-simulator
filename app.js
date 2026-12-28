@@ -4,6 +4,8 @@ const $ = (s) => document.querySelector(s),
   panel = $("#panel"),
   audio = $("#music");
 const paths = {
+  group:
+    "M15 20v-1a6 6 0 0 0-12 0v1M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7-7a3.5 3.5 0 1 1 0 7m1.5 2.5a6 6 0 0 1 4 5.5v1",
   shirt: "M8 3a4 4 0 0 0 8 0l6 3-2 6-3-1v10H7V11l-3 1-2-6z",
   spin: "M3 10a9 9 0 0 1 16-4l2 3M21 4v5h-5M21 14a9 9 0 0 1-16 4l-2-3M3 20v-5h5",
   dice: "M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3ZM8 8h.1M16 8h.1M8 16h.1M16 16h.1M12 12h.1",
@@ -70,15 +72,20 @@ function modal(title, html) {
 const intro = () =>
   modal(
     "漫游指南",
-    "<h3>在校园里走走</h3><p>拖动画面转动视角，点地面向前走。电脑用 WASD 或方向键移动，按住 Shift 跑，空格跳。手机把摇杆推到底就能跑，点右下角跳跃。</p><h3>换装</h3><p>按 C 或点左上角「换装」，选套装或自由搭配。拖动人物转身，保存后漫游和跑酷都会穿上新搭配。</p><h3>校园跑酷</h3><p>按 P 选赛道，A / D 换道，空格跳栏。按 R 重跑，Esc 暂停。</p><h3>换个角度</h3><p>点底部按钮或按 V 切换第一、第三人称。第三人称可以绕着自己看，用滚轮或双指调整距离。按 Q、E 左右转，按 L 用鼠标自由环顾，Esc 释放鼠标。点“俯瞰”升到空中。点击地标可以直达，点指南针朝北，小房子带你回南门。</p><h3>分享给同学</h3><p>点击左上方的校区名显示二维码。拍照会保存一张不带按钮的风景图。</p><small>本作品为杭电回访母校活动创作。校园经艺术化建模，建筑比例与道路位置有所调整，仅供游览。</small>",
+    "<h3>在校园里走走</h3><p>拖动画面转动视角，点地面向前走。电脑用 WASD 或方向键移动，按住 Shift 跑，空格跳。手机把摇杆推到底就能跑，点右下角跳跃。</p><h3>换装</h3><p>按 C 或点左上角「换装」，选套装或自由搭配。拖动人物转身，保存后漫游和跑酷都会穿上新搭配。</p><h3>校园跑酷</h3><p>按 P 选赛道，A / D 换道，空格跳栏。按 R 重跑，Esc 暂停。</p><h3>换个角度</h3><p>点底部按钮或按 V 切换第一、第三人称。第三人称可以绕着自己看，用滚轮或双指调整距离。按 Q、E 左右转，按 L 用鼠标自由环顾，Esc 释放鼠标。点“俯瞰”升到空中。点击地标可以直达，点指南针朝北，小房子带你回南门。</p><h3>扫码联机</h3><p>点「联机」建房，让同学扫码加入。点同学旁的「集合」到他身边。参赛同学点「准备参赛」，房主选好赛道后点「一起开跑」。联机时不能暂停。</p><h3>分享给同学</h3><p>点击左上方的校区名显示二维码。拍照会保存一张不带按钮的风景图。</p><small>本作品为杭电回访母校活动创作。校园经艺术化建模，建筑比例与道路位置有所调整，仅供游览。</small>",
   );
 $("#help").onclick = intro;
 $("#closetButton").onclick = wardrobe.open;
 $("#share").onclick = () =>
-  modal(
-    "杭电 · 下沙校区",
-    '<div class="share"><img src="play.svg" alt="校园漫游二维码"><p>扫码进入校园，和同学们一起逛杭电。</p><a href="https://uuqq-ppoo.github.io/hdu-life-simulator/#campus" target="_blank" rel="noopener">打开在线版 ↗</a></div>',
-  );
+  rooms.active()
+    ? rooms.lobby()
+    : modal(
+        "杭电 · 下沙校区",
+        '<div class="share"><img src="play.svg" alt="校园漫游二维码"><p>扫码打开单人漫游。想和同学一起玩，请先创建联机房间。</p><a href="https://uuqq-ppoo.github.io/hdu-life-simulator/#campus" target="_blank" rel="noopener">打开在线版 ↗</a><button class="roomPrimary" id="shareRoom">扫码联机</button></div>',
+      );
+panel.addEventListener("click", (e) => {
+  if (e.target.id === "shareRoom") rooms.show();
+});
 $("#audio").onclick = async () => {
   if (audio.paused) {
     audio.volume = 0.28;
@@ -382,6 +389,7 @@ function setup() {
   timeOfDay(dayIndex);
   initLabels();
   ready = true;
+  rooms.init();
   animate(performance.now());
   $("#loading").hidden = true;
 }
@@ -757,6 +765,7 @@ function animate(now) {
   motion(dt);
   updateCamera(dt);
   moveStudents(dt, walking ? point.x - prevX : 0, walking ? point.z - prevZ : 0);
+  rooms.draw(dt);
   life();
   lakeView();
   renderer.render(world, camera);
@@ -872,6 +881,7 @@ function drawPlan(c, full = false, category = 0, matching = null) {
     }
     return;
   }
+  rooms.map(g);
   g.translate(point.x, point.z);
   g.rotate(yaw);
   oval(0, 0, 14, 14, "#1869ed33");

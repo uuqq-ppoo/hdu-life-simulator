@@ -125,6 +125,7 @@ function bestTime(id) {
   }
 }
 function raceMenu() {
+  if (rooms.active()) return rooms.lobby();
   if (!ready || race.active) return;
   modal(
     "校园跑酷",
@@ -145,7 +146,7 @@ function raceDialog(title, body, commands) {
   buttons[0].focus();
   panel.querySelector(".panelHead button").onclick = leaveRace;
 }
-function startRace(id) {
+function startRace(id, match = null) {
   if (!race.active) {
     clearGoal();
     race.back = { pos: point.clone(), yaw, pitch, third, air, heading, fov };
@@ -155,6 +156,7 @@ function startRace(id) {
   const model = (race.models[id] ??= buildTrack(route));
   Object.assign(race, {
     active: true,
+    match,
     phase: "count",
     count: 2.6,
     id,
@@ -199,6 +201,10 @@ function startRace(id) {
   raceHUD();
 }
 function leaveRace() {
+  race.match = null;
+  $("#pauseRun").innerHTML = icon("pause");
+  $("#pauseRun").title = "暂停 (Esc)";
+  $("#pauseRun").setAttribute("aria-label", "暂停跑酷");
   const back = race.back;
   race.active = false;
   race.phase = "idle";
@@ -214,7 +220,11 @@ function leaveRace() {
   panel.close();
   document.activeElement.blur();
 }
-function pauseRace() {
+function pauseRace(event) {
+  if (race.match) {
+    if (event?.type !== "blur" && event?.type !== "visibilitychange") rooms.withdraw();
+    return;
+  }
   if (!race.active || panel.open || race.phase === "end") return;
   race.phase = "paused";
   raceDialog("已暂停", `<p>${race.route.name} · 已跑 ${Math.floor(race.dist)} 米</p>`, [
@@ -235,6 +245,10 @@ function finishRace() {
     best = bestTime(r.id),
     final = +(r.time + r.hits * 2 - r.stars * 0.2).toFixed(2);
   r.phase = "end";
+  if (r.match) {
+    rooms.finish();
+    return;
+  }
   const record = !best || final < best;
   if (record) {
     r.records[r.id] = final;
@@ -259,7 +273,7 @@ function lane(dir) {
 }
 function raceInput(k) {
   if (k === "escape") pauseRace();
-  if (k === "r") startRace(race.id);
+  if (k === "r" && !race.match) startRace(race.id);
   if (["a", "arrowleft"].includes(k)) lane(-1);
   if (["d", "arrowright"].includes(k)) lane(1);
   if ([" ", "w", "arrowup"].includes(k)) leap();
@@ -285,12 +299,16 @@ function initRun() {
   panel.addEventListener("cancel", (e) => {
     if (!race.active) return;
     e.preventDefault();
+    if (race.match && race.phase !== "end") {
+      panel.close();
+      return;
+    }
     if (race.phase === "paused") resumeRace();
     else leaveRace();
   });
   window.addEventListener("blur", pauseRace);
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) pauseRace();
+    if (document.hidden && !race.match) pauseRace();
   });
 }
 function raceCamera() {
@@ -359,9 +377,20 @@ function raceHUD() {
   $("#runTip").classList.toggle("count", r.phase === "count");
 }
 function updateRace(dt) {
-  const elapsed = dt;
   const r = race;
   if (["paused", "end"].includes(r.phase)) return;
+  if (r.match) {
+    const elapsed = (performance.now() - r.launch) / 1000;
+    if (elapsed < 0) {
+      r.count = -elapsed;
+      raceHUD();
+      return;
+    }
+    r.phase = "run";
+    r.speed = r.route.pace;
+    dt = clamp(elapsed - r.time, 0, 20);
+  }
+  const elapsed = dt;
   if (r.phase === "count") {
     r.count -= dt;
     if (r.count <= 0) {

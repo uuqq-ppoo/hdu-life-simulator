@@ -1712,3 +1712,397 @@ dialog:has(#closet) .panelHead {
     display: none;
   }
 }
+
+/* Shared campus rooms */
+#roomButton {
+  border: 1px solid #ffffffd6;
+  background: linear-gradient(125deg, #007c87, #006c63);
+  color: #fff;
+  box-shadow: 0 5px 14px #12425d30;
+  height: 46px;
+  border-radius: 16px;
+  padding: 0 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+#roomButton.joined:before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: #89ffd5;
+  box-shadow: 0 0 0 3px #ffffff26;
+  border-radius: 50%;
+}
+#roomButton.waiting:before {
+  background: #ffe173;
+}
+dialog:has(.roomPane) {
+  width: 430px;
+  max-height: 94svh;
+  max-width: 95vw;
+  background: #fcfdff;
+}
+.roomPane {
+  font-variant-numeric: tabular-nums;
+}
+.welcome {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  background: linear-gradient(115deg, #1145aa, #067e96);
+  border-radius: 18px;
+  color: white;
+  padding: 18px 20px;
+}
+.welcome b {
+  font-size: 20px;
+}
+.welcome span {
+  display: block;
+  color: #d6f2ff;
+  font-size: 13px;
+  margin-top: 4px;
+}
+.welcome .ico {
+  width: 41px;
+  height: 41px;
+  stroke-width: 1.55;
+}
+.roomPane label {
+  display: block;
+  margin: 17px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.roomPane input {
+  margin-top: 7px;
+  display: block;
+  width: 100%;
+  font: 400 16px system-ui;
+  color: #183558;
+  border: 1px solid #c8d9ef;
+  padding: 12px;
+  border-radius: 12px;
+  background: white;
+  user-select: text;
+}
+#roomCode {
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+}
+#roomCode::placeholder {
+  letter-spacing: normal;
+  font-size: 14px;
+}
+#roomError {
+  color: #a23a2c;
+  font-size: 14px;
+  margin: 14px 0;
+}
+.roomRow,
+.roomHeading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  justify-content: space-between;
+}
+.roomRow button,
+#cancelRoom,
+.roomPrimary,
+#copyInvite {
+  border-radius: 13px;
+  color: #22569d;
+  background: #e8f1ff;
+  padding: 12px 5px;
+  flex: 1;
+  font-size: 14px;
+}
+.roomPane button.roomPrimary,
+#shareRoom {
+  background: #1e63df;
+  color: white;
+}
+.roomPane button:disabled {
+  cursor: default;
+}
+.roomPane button.roomPrimary:disabled {
+  color: #657a95;
+  background: #dce6f1;
+}
+#shareRoom,
+#cancelRoom {
+  margin-top: 15px;
+  width: 100%;
+}
+dialog:has(.roomGrid) {
+  width: 728px;
+  max-width: 96vw;
+}
+.roomGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 44%) minmax(0, 1fr);
+  gap: 22px;
+}
+.roomShare {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-radius: 20px;
+  background: linear-gradient(155deg, #e3efff, #e1f8f1);
+  padding: 16px 12px;
+}
+.roomShare > b {
+  font-size: 18px;
+}
+#roomQR {
+  display: block;
+  width: min(100%, 250px);
+  aspect-ratio: 1;
+  background: white;
+  cursor: zoom-in;
+  margin: 12px auto;
+  border-radius: 14px;
+  box-shadow: 0 5px 16px #06437d12;
+}
+#roomQR svg {
+  width: 100%;
+  display: block;
+}
+#roomDigits {
+  font:
+    bold 24px ui-monospace,
+    monospace;
+  color: #11489b;
+  letter-spacing: 0.13em;
+  user-select: all;
+}
+#copyInvite {
+  background: none;
+  color: #1665c6;
+  flex: 0 0 auto;
+  padding: 7px;
+}
+.roomPane small {
+  margin: 5px 0 0;
+  font-size: 12px;
+}
+.bigCode .roomGrid {
+  display: block;
+}
+.bigCode .roomRight {
+  display: none;
+}
+.bigCode #roomQR {
+  width: min(93%, 62svh, 510px);
+  cursor: zoom-out;
+}
+.bigCode .roomShare {
+  display: flex;
+  padding: 8px;
+}
+.roomRight {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.roomHeading span,
+.roomHeading button {
+  font-size: 12px;
+  color: #126f79;
+}
+#classmates,
+.resultList {
+  max-height: 195px;
+  min-height: 78px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.friend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid #e0eaf4;
+  font-size: 13px;
+}
+.friend i {
+  display: grid;
+  place-items: center;
+  background: #165cd9;
+  color: #fff;
+  border-radius: 50%;
+  width: 29px;
+  height: 29px;
+  font-style: normal;
+}
+.friend span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.friend small {
+  margin: 0;
+  white-space: nowrap;
+}
+.friend .prepared {
+  color: #02745a;
+}
+.friend button {
+  background: #e6f4ff;
+  color: #145bb1;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+#challenge {
+  display: grid;
+  gap: 9px;
+  background: #f0f5fc;
+  border-radius: 16px;
+  padding: 13px;
+  margin-top: auto;
+}
+#challenge .roomRow button {
+  background: white;
+  font-size: 13px;
+  padding: 9px 2px;
+  border: 1px solid #e1e9f2;
+  color: #415978;
+}
+#challenge .roomRow button.chosen {
+  background: #e4eeff;
+  color: #1554c6;
+  border-color: #4783f2;
+}
+#challenge small {
+  margin: 0;
+}
+#leaveRoom {
+  color: #9d4343;
+  background: #faeeee;
+}
+#teamBoard p {
+  font-size: 13px;
+  color: #2162ab;
+}
+#teamBoard small {
+  margin-bottom: 0;
+}
+#teamBoard > .resultList {
+  max-height: 44svh;
+  margin: 10px 0;
+}
+#teamBoard .selfRow {
+  color: #0c50bc;
+  background: #e8f1ff;
+  border-radius: 9px;
+}
+#teamBoard .friend {
+  padding: 12px 6px;
+}
+#teamBoard + .roomRow {
+  margin-top: 16px;
+}
+.mateTag {
+  pointer-events: none;
+  position: fixed;
+  left: 0;
+  top: 0;
+  border-radius: 22px;
+  border: 1px solid #ffffffcb;
+  box-shadow: 0 2px 7px #0e29484a;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  padding: 4px 10px;
+  white-space: nowrap;
+  max-width: 125px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 730px), (max-height: 560px) {
+  #roomButton {
+    font-size: 13px;
+    height: 39px;
+    gap: 5px;
+    border-radius: 14px;
+    padding: 0 11px;
+  }
+  #roomButton.joined .ico {
+    display: none;
+  }
+}
+@media (max-width: 630px) {
+  dialog:has(.roomPane) {
+    padding: 15px;
+    border-radius: 20px;
+  }
+  dialog:has(.roomPane) .panelHead {
+    margin-bottom: 10px;
+  }
+  .roomGrid {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .roomShare {
+    display: grid;
+    grid-template-columns: 42% 1fr;
+    gap: 4px 10px;
+    padding: 12px;
+    align-content: center;
+  }
+  .roomShare > b {
+    font-size: 15px;
+  }
+  #roomQR {
+    grid-column: 1;
+    grid-row: 1/5;
+    margin: 0;
+  }
+  #roomDigits {
+    font-size: 19px;
+  }
+  #copyInvite {
+    padding: 0;
+  }
+  .roomShare small {
+    margin: 0;
+  }
+  .roomRight {
+    gap: 9px;
+  }
+  #classmates {
+    min-height: 52px;
+    max-height: 16svh;
+  }
+  #challenge {
+    padding: 10px;
+  }
+  .welcome {
+    padding: 14px;
+    gap: 11px;
+  }
+  .welcome span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 350px) {
+  #campusActions {
+    gap: 4px;
+  }
+  #run,
+  #roomButton,
+  #closetButton {
+    padding: 0 9px;
+  }
+  .welcome .ico {
+    width: 28px;
+  }
+}
