@@ -900,3 +900,382 @@ dialog:has(.places) {
   text-align: center;
   width: max-content;
 }
+
+/* Campus run */
+#run,
+#jump,
+#raceKeys button {
+  color: white;
+  background: linear-gradient(115deg, #126bee, #284bc6);
+  box-shadow:
+    0 5px 14px #15398038,
+    inset 0 1px #ffffff40;
+  border: 1px solid #ffffffba;
+  border-radius: 16px;
+  height: 46px;
+  padding: 0 16px;
+  font-weight: 700;
+  touch-action: none;
+}
+#run {
+  position: absolute;
+  top: 100px;
+  left: 26px;
+}
+#run:hover,
+#raceKeys button:hover {
+  filter: brightness(1.1);
+}
+#run .ico {
+  color: #ffde7c;
+  width: 24px;
+  height: 24px;
+}
+#run kbd,
+#raceKeys kbd {
+  font: 600 12px system-ui;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: #ffffff2b;
+}
+#jump,
+#raceUI,
+body.racing :is(header, #labels, #nav, #mini, aside, #joy, #jump, #run, #toast, #timebox) {
+  display: none;
+}
+body.racing #raceUI {
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.racing #view {
+  cursor: default;
+}
+#raceUI button {
+  pointer-events: auto;
+}
+#scoreboard,
+#runTip,
+#runFeedback,
+#raceKeys {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+#scoreboard {
+  top: max(20px, env(safe-area-inset-top));
+  background: #102957eb;
+  border-radius: 20px;
+  padding: 13px 20px;
+  color: white;
+  width: min(400px, 75vw);
+  box-shadow: 0 7px 24px #16335532;
+  border: 1px solid #fff5;
+}
+#scoreboard > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+#scoreboard > div:last-child {
+  font-size: 13px;
+  color: #d5e7ff;
+}
+#runTime {
+  font:
+    bold 23px ui-monospace,
+    monospace;
+}
+#runStars {
+  color: #ffdc56;
+  font-size: 19px;
+  min-width: 56px;
+  text-align: right;
+}
+#progress {
+  height: 6px;
+  border-radius: 10px;
+  background: #ffffff42;
+  margin: 8px 0;
+}
+#runFill {
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #24c5ff, #6ef6d6);
+  transform-origin: left;
+}
+#pauseRun {
+  position: absolute;
+  top: max(20px, env(safe-area-inset-top));
+  right: 20px;
+  border-radius: 50%;
+  width: 46px;
+  height: 46px;
+}
+#pauseRun .ico {
+  stroke-width: 3.5;
+}
+#runTip:not(:empty),
+#runFeedback:not(:empty) {
+  font-size: 21px;
+  font-weight: 800;
+  color: white;
+  background: #154accf5;
+  border-radius: 30px;
+  padding: 8px 24px;
+  top: 24%;
+  box-shadow: 0 4px 15px #092b511a;
+}
+#runTip.count:not(:empty) {
+  top: 32%;
+  font: bold italic 88px Arial;
+  background: none;
+  box-shadow: none;
+  text-shadow:
+    0 5px #1752bd,
+    0 7px 20px #19337599;
+}
+#runFeedback:not(:empty) {
+  top: auto;
+  bottom: 18%;
+  color: #fff6a7;
+  font-size: 16px;
+  background: #142e51eb;
+}
+#runFeedback.crash:not(:empty) {
+  color: white;
+  background: #d03620;
+}
+#raceKeys {
+  bottom: max(22px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 10px;
+}
+#raceKeys button {
+  background: #102957e8;
+  font-size: 23px;
+  height: 53px;
+  min-width: 82px;
+  border-radius: 24px;
+}
+#raceKeys #hop {
+  background: #155ee9;
+  font-size: 17px;
+}
+dialog:has(.runMenu) {
+  width: 450px;
+  background: #fbfdff;
+}
+.runMenu .route {
+  border-radius: 18px;
+  text-align: left;
+  width: 100%;
+  margin-top: 13px;
+  justify-content: space-between;
+  padding: 18px 19px;
+  background: linear-gradient(117deg, #1266e1, #228bd4);
+  color: #fff;
+}
+.route[data-race="1"] {
+  background: linear-gradient(117deg, #172f69, #4854b8);
+}
+.route strong {
+  font-size: 20px;
+}
+.route:hover {
+  filter: brightness(1.08);
+}
+.route small {
+  color: #f2faff;
+  margin-top: 5px;
+  font-weight: 500;
+}
+.route .ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  padding: 5px;
+  background: #ffffff26;
+}
+.runRules,
+.raceActions {
+  display: flex;
+  gap: 7px;
+  margin: 19px 0 10px;
+}
+.runRules b,
+.raceActions button {
+  font-size: 14px;
+  border-radius: 12px;
+  padding: 9px 0;
+  text-align: center;
+  flex: 1;
+  background: #e4edff;
+  color: #2156b9;
+}
+.runRules b:first-child {
+  color: #b93e16;
+  background: #ffece1;
+}
+.runRules b:last-child {
+  color: #996209;
+  background: #fff1c5;
+}
+.raceActions button {
+  padding: 13px 0;
+}
+.raceActions button:first-child {
+  color: #fff;
+  background: #165fe5;
+}
+.result {
+  background: linear-gradient(115deg, #103d9b, #2089db);
+  color: white;
+  text-align: center;
+  border-radius: 18px;
+  padding: 15px;
+  margin: 14px 0;
+}
+.result strong {
+  font: bold italic 44px Arial;
+}
+@media (pointer: coarse), (max-width: 730px) {
+  #run kbd,
+  #raceKeys kbd {
+    display: none;
+  }
+  #jump {
+    display: flex;
+    position: absolute;
+    bottom: 115px;
+    right: 74px;
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    gap: 2px;
+    padding: 0;
+    font-size: 18px;
+  }
+  #raceKeys {
+    width: 100%;
+    padding: 0 5vw;
+    bottom: max(6vh, env(safe-area-inset-bottom));
+    pointer-events: none;
+  }
+  #raceKeys button {
+    min-width: 56px;
+    height: 58px;
+    font-size: 27px;
+    padding: 0 14px;
+  }
+  #raceKeys #hop {
+    margin-left: auto;
+    padding: 0 22px;
+  }
+}
+@media (max-width: 730px) {
+  #run {
+    top: 73px;
+    left: 13px;
+    height: 39px;
+    font-size: 13px;
+    padding: 0 12px;
+    border-radius: 14px;
+    gap: 5px;
+  }
+  #scoreboard {
+    left: 12px;
+    transform: none;
+    font-size: 13px;
+    padding: 10px 13px;
+    top: max(12px, env(safe-area-inset-top));
+  }
+  #runTime {
+    font-size: 17px;
+  }
+  #runStars {
+    font-size: 16px;
+    min-width: 35px;
+  }
+  #pauseRun {
+    right: 12px;
+    top: max(12px, env(safe-area-inset-top));
+  }
+  #runTip:not(:empty) {
+    font-size: 17px;
+  }
+  #runFeedback:not(:empty) {
+    bottom: 20%;
+  }
+  .runMenu p {
+    font-size: 14px;
+  }
+}
+@media (max-height: 560px) {
+  #jump {
+    bottom: 21px;
+    right: 76px;
+    width: 57px;
+    height: 57px;
+  }
+  #run {
+    top: 72px;
+    left: 15px;
+    height: 38px;
+  }
+  #scoreboard {
+    top: 9px;
+    padding: 6px 16px;
+    width: 290px;
+  }
+  #runTime {
+    font-size: 17px;
+  }
+  #progress {
+    margin: 4px 0;
+  }
+  #raceKeys {
+    bottom: 10px;
+    width: 100%;
+    padding: 0 20px;
+  }
+  #raceKeys #hop {
+    margin-left: auto;
+  }
+  #runFeedback:not(:empty) {
+    bottom: 5%;
+    font-size: 13px;
+  }
+  #runTip:not(:empty) {
+    top: 20%;
+    font-size: 16px;
+  }
+  .runMenu .route {
+    padding: 9px 12px;
+    margin-top: 6px;
+  }
+  .runMenu .route small {
+    display: none;
+  }
+  .runRules {
+    margin: 8px 0;
+  }
+  .runMenu p,
+  .runMenu small {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .runMenu small {
+    margin-top: 6px;
+  }
+  dialog:has(.runMenu) {
+    padding: 14px 20px;
+  }
+  dialog:has(.runMenu) .panelHead {
+    margin: 0 0 6px;
+  }
+}

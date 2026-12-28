@@ -21,9 +21,11 @@ const landmarks = [
   ["十教 · 笃学楼", 104, 15, 52, 109, 72, "school", 10],
   ["十一教 · 求新楼", 137, 18, 21, 134, 41, "school", 11, "圣光机联合学院"],
   ["十二教 · 守正楼", 104, 15, 21, 101, 41, "school", 12],
-  ["一餐", -80, 10, -137, -83, -114, "food", 1, "1F 第一餐厅　2F 清真餐厅"],
+  ["一餐", -80, 14, -137, -83, -114, "food", 1, "1F 第一餐厅　2F 清真餐厅　3F 健身房"],
   ["三餐", 80, 14, -137, 74, -114, "food", 3, "1F 第三餐厅　2F 美食城　3F 教职工餐厅"],
   ["五餐 · 六餐", 120, 10, -185, 117, -162, "food", 5, "1F 第五餐厅　2F 第六餐厅"],
+  ["一餐健身房", -71, 13, -132, -73, -114, "gym", null, "生活区 · 一餐三楼"],
+  ["游泳健身中心", -128, 14, -155, -130, -111, "gym", null, "西北田径场 · 南门"],
 ];
 const diningHalls = landmarks.filter((l) => l[6] === "food");
 
@@ -55,14 +57,12 @@ const shopSites = [
       { name: "1956 茶餐厅", dest: 20, type: "一楼档口" },
       { name: "五味盖饭", dest: 20, type: "一楼档口" },
       { name: "面食", dest: 20, type: "一楼档口" },
+      { name: "一餐健身房", dest: 23, type: "三楼", facility: true },
     ],
   },
   {
     name: "三餐",
-    entries: [
-      { name: "水果店", dest: 21, type: "三餐门口" },
-      { name: "饮料站", dest: 21, type: "二楼美食城" },
-    ],
+    entries: [{ name: "饮料站", dest: 21, type: "二楼美食城" }],
   },
   { name: "图书馆", entries: [{ name: "芸香咖啡", dest: 2, type: "六楼" }] },
   {
@@ -74,6 +74,14 @@ const shopSites = [
   },
   { name: "学生活动中心", entries: [{ name: "杭电图文工作室", dest: 8, type: "学活 · 打印复印" }] },
   { name: "教学区", entries: [shopFront("师生驿站", -107, -23, "#156f74", "教超 · 位置示意", 22)] },
+  {
+    name: "三餐门口",
+    entries: [
+      shopFront("益禾堂", 111, -137, "#13664c", "奶茶 · 水果店旁"),
+      shopFront("水果店", 101, -137, "#58883c", "鲜果"),
+    ],
+  },
+  { name: "西北田径场", entries: [{ name: "游泳健身中心", dest: 24, type: "健身房 · 南门", facility: true }] },
 ];
 // The coffee listing is near the 8th dormitory supermarket, not a verified unit number.
 const street = shopSites[0];
@@ -161,7 +169,7 @@ function mesh(g, m, x, y, z) {
   world.add(ob);
   return ob;
 }
-function flush() {
+function flush(parent = world) {
   for (const [type, parts] of Object.entries(batch)) {
     const g = geo[type] || geo.b;
     const material = type === "glow" ? glow : artMaterials[type] || lit;
@@ -181,7 +189,7 @@ function flush() {
       });
       m.castShadow = !["glow", "leafy", "flowers", "trim", "lining"].includes(type);
       m.receiveShadow = !["glow", "leafy", "flowers"].includes(type);
-      world.add(m);
+      parent.add(m);
     }
     parts.length = 0;
   }
@@ -362,6 +370,10 @@ function gate() {
     box(15 * s, 1.87, z, 2.35, 1.44, 3.05, "#608095");
     box(15 * s, 3, z, 2.85, 0.3, 3.65, ink);
     obstacle(15 * s, z, 2.6, 3.6, false);
+  }
+}
+function gatePosts() {
+  for (const s of [-1, 1]) {
     for (let i = 0; i < 6; i++) {
       cyl(s * (2 + i * 1.64), 0.56, 102, 0.29, 1.1, 0.29, ink);
       cyl(s * (2 + i * 1.64), 0.89, 102, 0.3, 0.17, 0.3, white);
@@ -587,6 +599,7 @@ function stadium() {
     g.arc(512, 780, 99, 0, tau);
     g.stroke();
   });
+  fitnessCenter(tex);
   flat(x, 0.12, z, 50, 71, new T.MeshLambertMaterial({ map: tex }));
   for (const s of [-1, 1]) {
     box(x, 0.14, z + s * 18, 6, 0.1, 1, white);
@@ -696,7 +709,12 @@ function bed(x, z, w, d) {
     );
 }
 function shopClearance(x, z) {
-  return (z < -167 && x > -100 && x < 58) || (x < -90 && x > -125 && z > -32 && z < 1);
+  return (
+    (x < -103 && z < -109) ||
+    (x > 94 && x < 120 && z < -110 && z > -145) ||
+    (z < -167 && x > -100 && x < 58) ||
+    (x < -90 && x > -125 && z > -32 && z < 1)
+  );
 }
 function gardens() {
   for (let side of [-1, 1]) {
@@ -726,7 +744,8 @@ function gardens() {
     }
     for (let i = 0; i < 16; i++) {
       const x = i * 8 + 13;
-      if (Math.abs(x - 78) > 10) tree(x * side, -114, 6 + rand() * 4, i % 3 === 1);
+      if (Math.abs(x - 78) > 10 && !(side < 0 && x >= 114) && !(side > 0 && x > 95 && x < 121))
+        tree(x * side, -114, 6 + rand() * 4, i % 3 === 1);
       tree(x * side, -95, 7 + rand() * 3, i % 3 === 1);
       if (i % 2 === 1) lamp(side * x, -98);
     }
@@ -873,8 +892,9 @@ function ground() {
     for (let i of [-3, -2, -1, 1, 2, 3]) {
       const x = i * 40,
         z = -137 - j * 24;
-      if (j === 2 && [-80, -40, 40].includes(x)) continue;
-      if (!diningHalls.some(([, u, , v]) => x === u && (z === v || z === v + 24))) school(x, z, 31, 11, 6, 1);
+      if (i === -3 || (j === 2 && [-80, -40, 40].includes(x))) continue;
+      if (!diningHalls.some(([, u, , v]) => x === u && (z === v || z === v + 24)))
+        school(i === 3 && j === 0 ? 134 : x, z, 31, 11, 6, 1);
     }
   for (const hall of diningHalls) diningHall(hall);
   buildShops();
@@ -1036,7 +1056,7 @@ function student(i) {
     part(elbow, "round", sleeve, 0, -0.089, 0, 0.153, 0.287, 0.172);
     part(elbow, "c", coat, 0, -0.199, 0, 0.156, 0.07, 0.166);
     part(elbow, "c", cream, 0, -0.201, 0, 0.161, 0.018, 0.172, true);
-    oval(elbow, skin, 0, -0.275, 0.006, 0.129, 0.174, 0.149);
+    arms[arms.length - 1].hand = oval(elbow, skin, 0, -0.275, 0.006, 0.129, 0.174, 0.149);
     oval(elbow, skin, -s * 0.052, -0.259, 0.047, 0.054, 0.08, 0.061, true);
   }
   // Backpack with a carry handle, two straps, patch, zipper and a hanging tag.
@@ -1056,8 +1076,20 @@ function student(i) {
     stripe(pack, coat, -0.015, 0.095, -0.19, 0.009, 0.038, 0.005, true);
     stripe(pack, coat, -0.072, 0.095, -0.19, 0.009, 0.049, 0.005, true);
     stripe(pack, coat, -0.057, 0.074, -0.19, 0.03, 0.009, 0.005, true);
-    stripe(pack, dark, -0.165, -0.126, -0.186, 0.015, 0.069, 0.013, true);
-    oval(pack, "#eb5c41", -0.166, -0.157, -0.186, 0.062, 0.066, 0.049);
+    for (const s of [-1, 1]) {
+      const { hip, knee, ankle } = legs[s === 1 ? 1 : 0],
+        { shoulder } = arms[s === 1 ? 1 : 0];
+      stripe(hip, "#6ca3df", s * 0.107, -0.145, 0, 0.01, 0.274, 0.022);
+      stripe(knee, "#6ca3df", s * 0.092, -0.125, 0, 0.012, 0.205, 0.021);
+      stripe(ankle, "#ff9e47", 0, -0.035, -0.103, 0.116, 0.029, 0.015);
+      part(shoulder, "c", coat, 0, -0.146, 0, 0.193, 0.06, 0.213);
+      part(shoulder, "c", "#f7ad42", 0, -0.193, 0, 0.191, 0.016, 0.211);
+      stripe(pack, cream, s * 0.144, 0.093, -0.143, 0.024, 0.13, 0.02).rotation.z = s * 0.18;
+      stripe(pack, "#563826", s * 0.117, -0.16, -0.212, 0.048, 0.033, 0.02);
+    }
+    stripe(pack, "#fff2cf", 0, -0.139, -0.219, 0.11, 0.015, 0.01);
+    oval(pack, cream, -0.174, 0.024, -0.17, 0.065, 0.065, 0.018);
+    oval(pack, "#2285f4", -0.174, 0.024, -0.18, 0.04, 0.04, 0.018);
     part(pack, "c", "#5fa0c1", 0.219, -0.063, -0.042, 0.081, 0.212, 0.081);
     part(pack, "c", cream, 0.219, 0.05, -0.042, 0.067, 0.043, 0.067);
   }
@@ -1102,6 +1134,14 @@ function student(i) {
     for (const s of [-1, 1]) stripe(face, cream, s * 0.031, 0.22, 0.276, 0.021, 0.09, 0.016);
     stripe(face, cream, 0, 0.22, 0.278, 0.069, 0.018, 0.015);
     stripe(face, cream, 0, 0.151, -0.282, 0.163, 0.036, 0.023);
+    if (hero) {
+      for (const s of [-1, 1]) {
+        stripe(face, "#ffcd5f", s * 0.031, 0.243, -0.285, 0.019, 0.08, 0.013);
+        oval(face, "#152f67", s * 0.116, 0.246, -0.261, 0.025, 0.025, 0.021);
+      }
+      stripe(face, "#ffcd5f", 0, 0.243, -0.285, 0.078, 0.018, 0.015);
+      stripe(face, "#f8ac33", -0.046, 0.151, -0.297, 0.029, 0.036, 0.011);
+    }
   } else if (style === "ponytail" || style === "bun") {
     oval(face, coat, 0, 0.152, -0.25, 0.17, 0.14, 0.13);
     oval(face, hair, 0, 0.17, -0.34, 0.226, 0.23, 0.209);
@@ -1111,7 +1151,29 @@ function student(i) {
   } else {
     for (let j = -1; j <= 1; j++) oval(face, hair, 0.1 * j, 0.228, 0.015, 0.21, 0.199, 0.38).rotation.z = -0.48;
   }
-  const actor = { g, pelvis, upper, face, legs, arms, eyes, shadow, nodes, n: i, step: 0, weight: 0 };
+  const charm = group(pack, -0.173, -0.064, -0.196);
+  if (hero) {
+    stripe(charm, dark, 0, -0.038, 0, 0.014, 0.082, 0.014);
+    oval(charm, "#ee5432", 0, -0.111, 0, 0.093, 0.091, 0.073);
+    oval(charm, cream, 0.017, -0.102, -0.031, 0.02, 0.02, 0.015);
+    stripe(charm, "#46b36a", 0.02, -0.068, 0, 0.057, 0.022, 0.027).rotation.z = 0.61;
+  }
+  const actor = {
+    g,
+    pack,
+    charm,
+    pelvis,
+    upper,
+    face,
+    legs,
+    arms,
+    eyes,
+    shadow,
+    nodes,
+    n: i,
+    step: 0,
+    weight: 0,
+  };
   g.scale.setScalar(hero ? 1 : [0.93, 0.96, 1.01, 0.92, 0.99, 0.955, 0.97, 1.02][variant]);
   students.push(actor);
   return actor;

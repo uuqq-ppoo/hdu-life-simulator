@@ -365,6 +365,14 @@ function entrance() {
     }
   });
   const flag = new T.MeshLambertMaterial({ map: fabricMap, side: T.DoubleSide });
+  const cloth = new T.PlaneGeometry(1.04, 3.1, 8, 16);
+  const coords = cloth.attributes.position;
+  for (let i = 0; i < coords.count; i++) {
+    const u = coords.getX(i) + 0.52,
+      v = coords.getY(i) + 1.55;
+    coords.setZ(i, 0.118 * Math.sin((v * PI) / 3.1) * Math.sin(u * 8 + v * 1.65));
+  }
+  cloth.computeVertexNormals();
   for (const s of [-1, 1])
     for (let i = 0; i < 5; i++) {
       if (s === 1 && i < 2) continue;
@@ -374,7 +382,11 @@ function entrance() {
       cyl(x, 3.38, z, 0.133, 6.76, 0.133, ink);
       for (let y of [3.38, 6.54]) box(x + direction * 0.59, y, z, 1.38, 0.079, 0.076, ink);
       put("ball", x, 6.81, z, 0.24, 0.24, 0.24, "#d5a655");
-      decorPlane(x + direction * 0.62, 4.96, z, 1.04, 3.1, flag);
+      mesh(cloth, flag, x + direction * 0.62, 4.96, z).receiveShadow = true;
+      for (const y of [3.38, 6.54]) {
+        for (const at of [0.18, 1.04]) cyl(x + direction * at, y, z, 0.082, 0.22, 0.091, "#e6bb68");
+        put("ball", x + direction * 1.29, y, z, 0.13, 0.13, 0.13, "#edc278");
+      }
     }
 }
 
@@ -414,7 +426,8 @@ function buildingDetails() {
   // Floor bands, projecting sun shades, recessed doorways and roof parapets.
   const labels = landmarks.filter((l) => l[6] === "school" || l[6] === "star");
   for (const { x, z, w, d, h } of blocks) {
-    if (w < 25 || x === 0 || x === -109 || diningHalls.some((l) => l[1] === x && l[3] === z)) continue;
+    if (w < 25 || x === 0 || x === -109 || x === -128 || diningHalls.some((l) => l[1] === x && l[3] === z))
+      continue;
     const width = w - 0.5,
       depth = d - 0.5,
       front = z + depth * 0.5,
@@ -980,7 +993,18 @@ function diningHall([name, x, , z, , , , number, levels]) {
     box(x, 4 * j - 0.23, z, 31, 0.46, 13.7, white);
     box(x, 4 * j - 0.4, f + 0.88, 31, 0.19, 0.1, accent);
     box(x, 4 * j - 1.9, f + 0.1, 30, 0.11, 0.17, "#fce4b6");
-    facadeSign(x + 10, 4 * j - 2.04, f + 0.41, 6.15, 1.18, floors[j - 1], accent);
+    if (number === 1 && j === 3) {
+      box(x + 9, 10, f + 0.48, 10.5, 1.97, 0.28, white);
+      facadeSign(x + 9, 10, f + 0.64, 10.26, 1.76, "3F   健 身 房", "#174269", "#fff1ab");
+      for (let i = -3; i <= 0; i++) {
+        const u = x + i * 3.67;
+        box(u + 1.7, 9.86, f + 0.49, 2.5, 0.125, 0.125, "#f5eada");
+        for (let side of [-1, 1]) {
+          box(u + 1.7 + side * 0.96, 9.86, f + 0.49, 0.34, 0.98, 0.22, "#f5eada");
+          box(u + 1.7 + side * 1.26, 9.86, f + 0.49, 0.18, 0.59, 0.21, "#f5eada");
+        }
+      }
+    } else facadeSign(x + 10, 4 * j - 2.04, f + 0.41, 6.15, 1.18, floors[j - 1], accent);
   }
   for (let i = -4; i <= 4; i++) {
     box(x + i * 3.67, h / 2, f + 0.17, 0.23, h, 0.4, white);
@@ -1064,7 +1088,7 @@ function shopDisplay(shop) {
         g.textAlign = "center";
         g.fillStyle = shop.color;
         g.font = "bold 28px sans-serif";
-        g.fillText(shop.type, u + 114, 82, 200);
+        g.fillText(shop.name === "益禾堂" ? (s ? "现制茶饮" : "烤奶") : shop.type, u + 114, 82, 200);
       }
     }
     for (let x = 0; x < w; x += 128) {
@@ -1082,6 +1106,7 @@ function shopDisplay(shop) {
   });
 }
 function buildShops() {
+  surface(106, -127, 23, 12, "#fff4de", 0.045);
   surface(-56, -179, 78, 9, "#fff4de", 0.044);
   surface(40, -179, 29, 9, "#fff4de", 0.044);
   surface(-99, -11, 33, 13, white, 0.049);
@@ -1091,6 +1116,7 @@ function buildShops() {
     const [, x, , z] = landmarks[entry.dest],
       f = z + 4,
       w = entry.width;
+    if (entry.name === "益禾堂") teaCounter(x, f);
     obstacle(x, z, w, 8.2, true, 5.85);
     box(x, 2.74, z, w - 0.02, 5.48, 8, "#f4e0c2");
     box(x, 5.49, z, w, 0.3, 8.9, white);
@@ -1140,12 +1166,12 @@ function buildShops() {
 function shopPlaques() {
   // Directory plaques are placed on the host building, including for upper-floor shops.
   for (const site of shopSites) {
-    if (site.entries[0].width) continue;
+    if (site.entries[0].width || site.entries[0].facility) continue;
     const [, x, , z] = site.pin;
     const host = blocks.find((b) => b.x === x && b.z === z);
     const face = host ? z + host.d / 2 + (site.pin[6] === "food" ? 4.05 : 1.1) : -59.1;
     const u = x + (x === 0 ? 10 : x === 105 ? 8 : -9);
-    const names = site.entries.map((e) => e.name);
+    const names = site.entries.filter((e) => !e.facility).map((e) => e.name);
     const dining = site.pin[6] === "food";
     const y = dining ? 5.52 : 2.24;
     if (dining) for (const side of [-1, 1]) box(u + side * 2.7, 4, face, 0.11, 1.62, 0.11, ink);
@@ -1153,4 +1179,288 @@ function shopPlaques() {
     facadeSign(u, y + 0.39, face + 0.09, 6.26, 0.97, site.name + " · 店铺", "#674090");
     facadeSign(u, y - 0.56, face + 0.09, 6.26, 0.88, names.join("  /  "), "#fff7e8", "#473655");
   }
+}
+
+// A takeaway counter and tea cups distinguish the new shop from a general store.
+function teaCounter(x, f) {
+  const moss = "#145c46",
+    cream = "#fff1d2";
+  box(x + 2.72, 0.59, f + 0.5, 3.5, 1.18, 0.86, "#bd8853");
+  for (let i = 0; i < 17; i++) box(x + 1.12 + i * 0.2, 0.59, f + 0.95, 0.07, 1.13, 0.07, "#e3ba81");
+  box(x + 2.72, 1.22, f + 0.52, 3.64, 0.13, 1.05, cream);
+  obstacle(x + 2.72, f + 0.54, 3.6, 1.12, false, 1.4);
+  for (const [i, color] of ["#ce9562", "#b8d18b", "#efa960"].entries()) {
+    const u = x + 1.53 + i * 0.47;
+    cyl(u, 1.49, f + 0.66, 0.27, 0.41, 0.27, color);
+    cyl(u, 1.71, f + 0.66, 0.32, 0.055, 0.32, cream);
+    cyl(u, 1.82, f + 0.66, 0.037, 0.22, 0.037, moss);
+    cyl(u, 1.48, f + 0.66, 0.28, 0.13, 0.28, moss);
+  }
+  facadeSign(x + 3.25, 2.46, f + 0.12, 1.64, 0.55, "取 餐", moss, cream);
+  const u = x - 2.65;
+  box(u, 0.83, f + 2.3, 1.44, 1.6, 0.18, "#a5673f");
+  facadeSign(u, 1.02, f + 2.41, 1.29, 0.93, "烤奶", moss, cream);
+  box(u, 0.39, f + 2.41, 1.15, 0.085, 0.04, "#ffc852");
+  for (const side of [-1, 1]) box(u + 0.6 * side, 0.41, f + 2.02, 0.085, 0.81, 0.08, "#a5673f");
+  obstacle(u, f + 2.2, 1.45, 0.6, false, 1.7);
+}
+
+// The north-west track sits on the roof. Its street entrance faces south.
+function fitnessCenter(track) {
+  const x = -128,
+    z = -159,
+    f = z + 31,
+    navy = "#1d4060",
+    blue = "#13788a",
+    rim = "#ecf5ed";
+  obstacle(x, z, 42, 62, true, 12.2);
+  surface(x, -118.4, 44, 20, white, 0.047);
+  box(x, 5.8, z - 2, 41.8, 11.6, 58, navy);
+  flat(x, 12.16, z, 41.7, 61.9, new T.MeshLambertMaterial({ map: track }));
+  const glass = new T.MeshLambertMaterial({
+    color: "#70c6e6",
+    opacity: 0.24,
+    transparent: true,
+    depthWrite: false,
+  });
+  for (const s of [-1, 1]) {
+    box(x + 20.8 * s, 6, z, 0.4, 12, 62, rim);
+    for (let j = -29; j < 30; j += 3) box(x + 21 * s, 6, z + j, 0.38, 12, 0.29, "#b6d3da");
+    box(x, 12.76, z + 30.97 * s, 42, 0.12, 0.1, navy);
+    box(x + 20.85 * s, 12.76, z, 0.1, 0.12, 62, navy);
+    for (let j = -20; j <= 20; j += 2) box(x + j, 12.45, z + 30.97 * s, 0.09, 0.76, 0.09, navy);
+    for (let j = -30; j <= 30; j += 2) box(x + 20.85 * s, 12.45, z + j, 0.09, 0.76, 0.09, navy);
+  }
+  for (let j = 0; j <= 3; j++) {
+    box(x, j * 4, z, 42.5, 0.29, 62.6, rim);
+    box(x, j * 4 - 0.21, f + 0.24, 42.5, 0.16, 0.34, blue);
+  }
+  for (let j = -7; j <= 7; j++) {
+    box(x + 2.94 * j, 6, f, 0.2, 12, 0.28, rim);
+    if (j === 7) continue;
+    const u = x + 2.94 * j + 1.47;
+    for (let level = 0; level < 3; level++) {
+      box(u, level * 4 + 2, f - 3.94, 2.94, 3.74, 0.16, level === 0 ? "#317789" : "#386782");
+      decorPlane(u, level * 4 + 2, f, 2.81, 3.69, glass);
+      box(u, level * 4 + 3.21, f + 0.07, 2.94, 0.09, 0.13, rim);
+      put("glow", u, level * 4 + 3.54, f - 1.77, 2.16, 0.08, 0.23, "#ffedc6");
+    }
+    if (Math.abs(u - x) > 5) {
+      // Treadmill decks, rails and consoles in the second-floor windows.
+      box(u, 4.38, f - 1.92, 1.4, 0.28, 2.51, "#202e42");
+      for (const s of [-1, 1]) {
+        bar(new V(u + s * 0.56, 4.47, f - 1.33), new V(u + s * 0.56, 5.9, f - 0.77), 0.122, rim);
+        box(u + s * 0.56, 5.48, f - 1.3, 0.13, 0.13, 0.81, "#efa044");
+      }
+      box(u, 5.96, f - 0.76, 1.37, 0.63, 0.19, navy);
+      box(u, 5.96, f - 0.64, 0.74, 0.29, 0.06, "#70d6cf");
+    }
+  }
+  box(x, 4.23, f + 1.34, 18.4, 0.47, 3.83, rim);
+  box(x, 5.26, f + 3.07, 18.1, 1.95, 0.46, navy);
+  facadeSign(x, 5.26, f + 3.32, 17.86, 1.86, "杭 电 游 泳 健 身 中 心", navy);
+  facadeSign(x + 13.6, 6.11, f + 0.26, 6.6, 1.45, "2F  健身房", blue);
+  facadeSign(x - 11.76, 2.06, f + 0.26, 6.8, 1.45, "1F  游泳馆", blue);
+  for (const s of [-1, 1]) {
+    box(x + s * 7.7, 2.1, f + 2.8, 0.55, 4.2, 0.55, rim);
+    obstacle(x + s * 7.7, f + 2.8, 0.58, 0.58, false, 4.2);
+    box(x + s * 0.23, 1.62, f + 0.27, 0.08, 0.83, 0.08, "#efc06c");
+    bed(x + s * 13.73, f + 4.87, 8.7, 1.87);
+    bench(x + s * 13.73, f + 6.42);
+    lamp(x + s * 18.76, f + 5.1);
+  }
+  for (let i = 0; i < 3; i++) box(x, 0.1 + i * 0.1, f + 2.95 - i * 0.72, 14 - i * 0.5, 0.18, 0.87, stone);
+}
+
+// A freestanding, bevelled letter installation on the south walk.
+let drifts;
+function springAvenue() {
+  const x = -13.06,
+    z = 150.38;
+  const face = new T.MeshLambertMaterial({ color: "#2875ec", emissive: "#092467" }),
+    edge = new T.MeshLambertMaterial({ color: "#fbfaf1" });
+  const letter = (path, offset) => {
+    const g = new T.ExtrudeGeometry(path, {
+      depth: 0.39,
+      bevelThickness: 0.045,
+      bevelSize: 0.045,
+      bevelSegments: 3,
+    });
+    const m = mesh(g, [face, edge], x + offset * 0.88, 0.59, z - 0.21);
+    m.scale.set(0.88, 0.88, 1);
+    m.castShadow = m.receiveShadow = true;
+  };
+  const H = new T.Shape();
+  H.moveTo(0, 0);
+  for (const [u, v] of [
+    [0, 2.1],
+    [0.46, 2.1],
+    [0.46, 1.3],
+    [1.15, 1.3],
+    [1.15, 2.1],
+    [1.61, 2.1],
+    [1.61, 0],
+    [1.15, 0],
+    [1.15, 0.85],
+    [0.46, 0.85],
+    [0.46, 0],
+  ])
+    H.lineTo(u, v);
+  letter(H, -2.72);
+  const D = new T.Shape();
+  D.moveTo(0, 0);
+  D.lineTo(0, 2.1);
+  D.lineTo(0.76, 2.1);
+  D.bezierCurveTo(2.1, 2.1, 2.1, 0, 0.76, 0);
+  const hole = new T.Path();
+  hole.moveTo(0.48, 0.44);
+  hole.lineTo(0.71, 0.44);
+  hole.bezierCurveTo(1.46, 0.44, 1.46, 1.66, 0.71, 1.66);
+  hole.lineTo(0.48, 1.66);
+  D.holes.push(hole);
+  letter(D, -0.86);
+  const U = new T.Shape();
+  U.moveTo(0, 2.1);
+  U.lineTo(0, 0.81);
+  U.bezierCurveTo(0, -0.34, 1.66, -0.34, 1.66, 0.81);
+  U.lineTo(1.66, 2.1);
+  U.lineTo(1.18, 2.1);
+  U.lineTo(1.18, 0.81);
+  U.bezierCurveTo(1.18, 0.25, 0.48, 0.25, 0.48, 0.81);
+  U.lineTo(0.48, 2.1);
+  letter(U, 1.11);
+  box(x, 0.26, z, 6.61, 0.43, 1.46, "#c7a388");
+  box(x, 0.48, z, 6.78, 0.12, 1.64, "#fff2d4");
+  box(x, 0.36, z + 0.73, 6.6, 0.038, 0.04, "#965132");
+  obstacle(x, z, 6.74, 1.52, false, 2.8);
+  shade(x, z, 10, 3.6);
+  for (let i = 0; i < 22; i++) {
+    const u = x - 3.15 + i * 0.3;
+    put("crown", u, 0.26, z + 0.92, 0.78, 0.49, 0.72, sample(["#84bd41", "#417a47", "#84aa35"]));
+    put("flowers", u, 0.485, z + 1, 0.66, 0.38, 1, white, i * 0.71);
+  }
+  // Slender branches and sprays of blossom break up the edge of the canopies.
+  for (const [u, v, h, pink] of trees) {
+    if (!pink || Math.abs(u) > 35 || v < 0 || v > 180) continue;
+    for (let i = 0; i < 8; i++) {
+      const a = i * 2.4 + v;
+      const at = (r, y, da = 0) => new V(u + Math.cos(a + da) * h * r, h * y, v + Math.sin(a + da) * h * r);
+      const fork = at(0.22, 0.49 + 0.04 * Math.sin(i));
+      bar(at(0, 0.27), fork, 0.149, "#764738", "c");
+      for (const s of [-1, 1]) {
+        const tip = at(0.36 + 0.09 * variation(), 0.505 + variation() * 0.15, s * 0.24);
+        bar(fork, tip, 0.076, "#905747", "c");
+        for (let k = 0; k < 3; k++) {
+          const w = 0.65 + variation() * 0.87;
+          put(
+            "blossoms",
+            tip.x + variation() - 0.5,
+            tip.y + variation() - 0.39,
+            tip.z + variation() - 0.5,
+            w,
+            w * 0.82,
+            w,
+            sample(["#ffb5c9", "#ffd7db", "#ff98b2", "#ffd0dc"]),
+            a,
+          );
+        }
+      }
+    }
+  }
+  // Petal trails are one instanced draw, independent of the camera and movement.
+  const petal = new T.CircleGeometry(0.5, 7);
+  const mat = new T.MeshBasicMaterial({ side: T.DoubleSide });
+  drifts = new T.InstancedMesh(petal, mat, 610);
+  drifts.frustumCulled = false;
+  drifts.userData.petals = [];
+  for (let i = 0; i < drifts.count; i++) {
+    const falling = i < 420;
+    const px = (variation() - 0.5) * 37,
+      pz = i % 3 === 0 ? 25 + variation() * 110 : 129 + variation() * 45;
+    const size = 0.037 + variation() * 0.095;
+    drifts.setColorAt(i, col(sample(["#ffe4eb", "#ffb1c7", "#fff4ed", "#ff9cb8"])));
+    if (falling) drifts.userData.petals.push({ px, pz, size, speed: 0.52 + variation() * 0.63 });
+    else {
+      dummy.position.set(px, 0.083, pz);
+      dummy.scale.set(size, 0.56 * size, 1);
+      dummy.rotation.set(-PI / 2, 0, px);
+      dummy.updateMatrix();
+      drifts.setMatrixAt(i, dummy.matrix);
+    }
+  }
+  world.add(drifts);
+}
+function springWind(t) {
+  const petals = drifts.userData.petals;
+  for (let i = 0; i < petals.length; i++) {
+    const { px, pz, size, speed } = petals[i],
+      a = i + t * speed;
+    const y = 10 - ((i * 4.253 + t * speed) % 10);
+    dummy.position.set(px + 1.39 * Math.sin(a) - y * 0.47, y, pz + 0.87 * Math.cos(a * 1.55));
+    dummy.rotation.set(a * 2.2, 1.18 * Math.cos(3 * a), a * 0.77);
+    dummy.scale.set(size, size * 0.62, 1);
+    dummy.updateMatrix();
+    drifts.setMatrixAt(i, dummy.matrix);
+  }
+  drifts.instanceMatrix.needsUpdate = true;
+}
+
+// Project the animated skeleton onto the pavement. This keeps the sun shadow
+// moving without rebuilding the 4096px campus shadow map every frame.
+let runnerShadow;
+function initRunnerShadow() {
+  const mask = canvasTex(128, 128, () => {});
+  mask.generateMipmaps = false;
+  mask.minFilter = T.LinearFilter;
+  runnerShadow = flat(
+    0,
+    0.111,
+    0,
+    5,
+    5,
+    new T.MeshBasicMaterial({
+      map: mask,
+      transparent: true,
+      depthWrite: false,
+      color: "#252948",
+      opacity: 0.26,
+    }),
+  );
+  runnerShadow.renderOrder = -1;
+}
+function castRunnerShadow() {
+  runnerShadow.visible = player.g.visible && dayIndex !== 2;
+  if (!runnerShadow.visible) return;
+  const a = player,
+    m = runnerShadow.material,
+    sun = light.position;
+  const dx = -sun.x / sun.y,
+    dz = -sun.z / sun.y;
+  const offset = jumpState.y + 1;
+  runnerShadow.position.set(point.x + dx * offset, 0.111, point.z + dz * offset);
+  const side = dayIndex ? 8 : 5;
+  runnerShadow.scale.set(side / 5, side / 5, 1);
+  m.opacity = (dayIndex ? 0.18 : 0.26) * (1 - jumpState.y * 0.14);
+  const g = m.map.image.getContext("2d");
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, 128, 128);
+  g.translate(64, 64);
+  g.scale(128 / side, 128 / side);
+  g.strokeStyle = "white";
+  g.lineCap = g.lineJoin = "round";
+  function line(w, ...joints) {
+    g.lineWidth = w;
+    g.beginPath();
+    for (const joint of joints) {
+      const mat = joint.matrixWorld.elements,
+        h = mat[13] - 0.055 - offset;
+      g.lineTo(mat[12] - point.x + dx * h, mat[14] - point.z + dz * h);
+    }
+    g.stroke();
+  }
+  line(0.48, a.pelvis, a.pack, a.face);
+  line(0.56, a.face, a.face);
+  for (const leg of a.legs) line(0.214, leg.hip, leg.knee, leg.ankle);
+  for (const arm of a.arms) line(0.169, arm.shoulder, arm.elbow, arm.hand);
+  m.map.needsUpdate = true;
 }
