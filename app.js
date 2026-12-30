@@ -72,7 +72,7 @@ function modal(title, html) {
 const intro = () =>
   modal(
     "漫游指南",
-    "<h3>在校园里走走</h3><p>拖动画面转动视角，点地面向前走。电脑用 WASD 或方向键移动，按住 Shift 跑，空格跳。手机把摇杆推到底就能跑，点右下角跳跃。按 F 或点「滚动」冲刺，方向键或摇杆可以转弯。每 4 秒一次，撞到墙会弹开。联机时撞到同学，双方都会后退。</p><h3>换装</h3><p>按 C 或点左上角「换装」，选套装或自由搭配。拖动人物转身，保存后漫游和跑酷都会穿上新搭配。</p><h3>校园跑酷</h3><p>按 P 选赛道，A / D 换道，空格跳栏。按 R 重跑，Esc 暂停。</p><h3>换个角度</h3><p>点底部按钮或按 V 切换第一、第三人称。第三人称可以绕着自己看，用滚轮或双指调整距离。按 Q、E 左右转，按 L 用鼠标自由环顾，Esc 释放鼠标。点“俯瞰”升到空中。点击地标可以直达，点指南针朝北，小房子带你回南门。</p><h3>扫码联机</h3><p>点「联机」建房，让同学扫码加入。点同学旁的「集合」到他身边。参赛同学点「准备参赛」，房主选好赛道后点「一起开跑」。联机时不能暂停。</p><h3>分享给同学</h3><p>点击左上方的校区名显示二维码。拍照会保存一张不带按钮的风景图。</p><small>本作品为杭电回访母校活动创作。校园经艺术化建模，建筑比例与道路位置有所调整，仅供游览。</small>",
+    "<h3>在校园里走走</h3><p>拖动画面转动视角，点地面向前走。电脑用 WASD 或方向键移动，按住 Shift 跑，空格跳。手机把摇杆推到底就能跑，点右下角跳跃。按 F 或点「滚动」冲刺，方向键或摇杆可以转弯。滚动持续 3 秒，再按一次可刹车。每 4 秒可发动一次。撞墙会反弹，和同学对撞会一起弹飞。</p><h3>换装</h3><p>按 C 或点左上角「换装」，选套装或自由搭配。拖动人物转身，保存后漫游和跑酷都会穿上新搭配。</p><h3>校园跑酷</h3><p>按 P 选赛道，A / D 换道，空格跳栏。按 R 重跑，Esc 暂停。</p><h3>换个角度</h3><p>点底部按钮或按 V 切换第一、第三人称。第三人称可以绕着自己看，用滚轮或双指调整距离。按 Q、E 左右转，按 L 用鼠标自由环顾，Esc 释放鼠标。点“俯瞰”升到空中。点击地标可以直达，点指南针朝北，小房子带你回南门。</p><h3>扫码联机</h3><p>点「联机」建房，让同学扫码加入。点同学旁的「集合」到他身边。参赛同学点「准备参赛」，房主选好赛道后点「一起开跑」。联机时不能暂停。</p><h3>分享给同学</h3><p>点击左上方的校区名显示二维码。拍照会保存一张不带按钮的风景图。</p><small>本作品为杭电回访母校活动创作。校园经艺术化建模，建筑比例与道路位置有所调整，仅供游览。</small>",
   );
 $("#help").onclick = intro;
 $("#closetButton").onclick = wardrobe.open;
@@ -206,6 +206,8 @@ function prepareCamera(campusBounds) {
 function updateCamera(dt) {
   if (race.active) return raceCamera();
   const orbit = third && !air;
+  const bounce = dash.bounce;
+  const pull = bounce ? Math.sin((PI * bounce.age) / (squashTime + bounce.duration + bounce.hop)) : 0;
   const horizontal = innerWidth >= innerHeight;
   camera.fov =
     (orbit
@@ -228,7 +230,7 @@ function updateCamera(dt) {
     const side = Math.min(0.229, camera.aspect * 0.308) * clamp((followDistance - 2.55) / 2, 0, 1);
     sideAxis.set(Math.cos(yaw), 0, Math.sin(yaw));
     boom.addScaledVector(sideAxis, side).normalize();
-    let range = Math.min(followDistance, boom.y < 0 ? (pivot.y - 0.26) / -boom.y : Infinity);
+    let range = Math.min(followDistance + 1.75 * pull, boom.y < 0 ? (pivot.y - 0.26) / -boom.y : Infinity);
     backRay.set(pivot, boom);
     for (const bounds of cameraWalls) {
       if (bounds.containsPoint(pivot)) continue;
@@ -289,6 +291,49 @@ document.addEventListener("mousemove", (e) => {
   if (travel) clearGoal();
   rotateView(-e.movementX, -e.movementY, 0.0026);
 });
+// Offline, a rolling player can practice on passing students. In a room,
+// only real players collide so a local pedestrian cannot interrupt a duel.
+function bumpWalker(a, dt, strideX, strideZ) {
+  const p = a.g.position;
+  let b = a.reaction;
+  if (!b && dash.left && !rooms.active() && !jumpState.y) {
+    const dx = p.x - point.x,
+      dz = p.z - point.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance <= 1.6 && distance > 0.001 && dx * strideX + dz * strideZ > 0) {
+      const nx = dx / distance,
+        nz = dz / distance;
+      bumpPlayer(-nx, -nz, 8);
+      b = a.reaction = { ...rebound(nx, nz, 17), px: p.x, pz: p.z };
+    }
+  }
+  if (!b) return false;
+  const delta = stepRebound(b, dt);
+  const elapsed = b.age - squashTime - b.duration - b.hop;
+  if (elapsed < 0) {
+    const steps = Math.max(1, Math.ceil(delta / 0.14));
+    for (let i = 0; i < steps; i++) {
+      const x = b.px + (b.x * delta) / steps,
+        z = b.pz + (b.z * delta) / steps;
+      if (blocked(x, b.pz)) b.x *= -0.62;
+      else b.px = x;
+      if (blocked(b.px, z)) b.z *= -0.62;
+      else b.pz = z;
+    }
+  } else {
+    const gap = Math.hypot(p.x - b.px, p.z - b.pz);
+    if (gap < 0.15) {
+      a.reaction = null;
+      return false;
+    }
+    const k = Math.min(1, (dt * 4.8) / gap);
+    b.px += (p.x - b.px) * k;
+    b.pz += (p.z - b.pz) * k;
+  }
+  p.set(b.px, 0.055 + b.y, b.pz);
+  a.shadow.position.y = 0.074 - b.y / a.g.scale.y;
+  return elapsed < 0;
+}
 function moveStudents(dt, strideX, strideZ) {
   const distance = Math.hypot(strideX, strideZ);
   const moving = distance > 0.0001;
@@ -296,7 +341,8 @@ function moveStudents(dt, strideX, strideZ) {
     heading +=
       shortest(PI - 0.36 * clamp(race.target * laneWidth - point.x, -1, 1) - heading) *
       (1 - Math.exp(-14 * dt));
-  else if (moving) heading += shortest(Math.atan2(strideX, strideZ) - heading) * (1 - Math.exp(-16 * dt));
+  else if (moving && !dash.bounce)
+    heading += shortest(Math.atan2(strideX, strideZ) - heading) * (1 - Math.exp(-16 * dt));
   else if (!third) heading = PI - yaw;
   player.g.position.set(point.x, 0.055 + jumpState.y, point.z);
   player.g.rotation.y = heading;
@@ -314,7 +360,7 @@ function moveStudents(dt, strideX, strideZ) {
     player,
     !race.active && !moving && player.weight < 0.09 && !jumpState.y && !jumpState.landing,
   );
-  wardrobe.roll(player, dash.left, dash.impact);
+  wardrobe.roll(player, dash.left, dash.impact, dash.bounce);
   for (const a of peds) {
     const { g, n, speed, t } = a;
     const pair = n >= 26;
@@ -340,6 +386,7 @@ function moveStudents(dt, strideX, strideZ) {
     if (race.active && Math.abs(g.position.x) < 6 && g.position.z > 12) g.visible = false;
     // Pedestrians step aside instead of walking through a stationary visitor.
     if (!race.active && !air && !travel) {
+      if (bumpWalker(a, dt, strideX, strideZ) || (dash.left && !rooms.active())) continue;
       const dx = g.position.x - point.x,
         dz = g.position.z - point.z;
       const across = n < 16 || pair;
@@ -677,6 +724,7 @@ view.onpointerup = (e) => {
   );
   const end = ray.ray.intersectPlane(new T.Plane(new V(0, 1, 0), 0), new V());
   if (!end || Math.abs(end.x) > 160 || Math.abs(end.z) > 200) return;
+  if (dash.bounce || dash.left) return;
   if (air) {
     syncMode(false);
     glide(land(end.x, end.z), yaw, 0, 0.9);
@@ -706,7 +754,7 @@ joy.onlostpointercapture = () => {
 };
 function motion(dt) {
   if (race.active) return updateRace(dt);
-  const speed = air ? 44 : sprinting() ? 8 : 3.4;
+  const speed = air ? 44 : sprinting() ? 12 : 5.5;
   yaw += ((keys.has("e") ? 1 : 0) - (keys.has("q") ? 1 : 0)) * dt * 2.15;
   if (travel) {
     const a = travel,
@@ -724,7 +772,7 @@ function motion(dt) {
     dz = pressed("w", "arrowup") - pressed("s", "arrowdown") - stick.y;
   let vx = Math.cos(yaw) * dx + Math.sin(yaw) * dz,
     vz = Math.sin(yaw) * dx - Math.cos(yaw) * dz;
-  if (goal) {
+  if (goal && !dash.bounce) {
     vx = goal.x - point.x;
     vz = goal.z - point.z;
     if (Math.hypot(vx, vz) < 0.45) {
@@ -748,8 +796,14 @@ function motion(dt) {
       if (air || !blocked(point.x, point.z + stepZ)) point.z += stepZ;
     }
     moved = Math.hypot(point.x - lastX, point.z - lastZ) > 0.0001;
-    if (dash.left && Math.hypot(point.x - lastX, point.z - lastZ) < 0.52 * len) {
-      bumpPlayer(-mx / len, -mz / len, 6);
+    const wallX = Math.abs(point.x - lastX - mx) > 0.0001,
+      wallZ = Math.abs(point.z - lastZ - mz) > 0.0001;
+    if (dash.bounce) {
+      // Reflect only the blocked component so a glancing hit keeps its tangent.
+      if (wallX) dash.bounce.x *= -0.64;
+      if (wallZ) dash.bounce.z *= -0.64;
+    } else if (dash.left && (wallX || wallZ)) {
+      bumpPlayer((wallX ? -mx : mx) / len, (wallZ ? -mz : mz) / len, 6);
     }
     if (!moved && goal) {
       goal = null;

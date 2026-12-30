@@ -1064,6 +1064,7 @@ const wardrobe = (() => {
   // Pose the single soft shell after applying the common walk, jump and slide.
   function drape(a, resting = false) {
     const { upper, face, legs, pelvis, arms } = a;
+    if (a.recoiling) pelvis.rotation.set(0, 0, 0);
     pelvis.rotation.x = 0;
     const landing = a === player ? Math.sin((PI * jumpState.landing) / 0.19) : 0;
     const flight = Math.min(1, Math.max(0, 0.074 - a.shadow.position.y));
@@ -1129,10 +1130,11 @@ const wardrobe = (() => {
     pelvis.position.y += Math.max(correction, -0.075 * (1 - slide));
   }
   // The spinning joint carries the outfit. Streaks and sparks stay aligned with travel.
-  function roll(a, seconds, impact) {
+  function roll(a, seconds, impact, bounce = null) {
+    a.recoiling = !!bounce;
     if (a.streaks) a.streaks.visible = false;
     if (a.sparks) a.sparks.visible = false;
-    if (!seconds && !impact && !a.rolling) return;
+    if (!seconds && !impact && !a.rolling && !bounce) return;
     a.rolling = !!seconds;
     const phase = 1 - seconds / dashDuration;
     const tuck = smooth(clamp(Math.min(seconds, dashDuration - seconds) / 0.105, 0, 1));
@@ -1144,7 +1146,7 @@ const wardrobe = (() => {
     a.pack.position.z = -0.48 + tuck * 0.17;
     a.pack.scale.setScalar(1 - tuck * 0.48);
     if (seconds) {
-      a.pelvis.rotation.x = phase * tau * 4;
+      a.pelvis.rotation.x = phase * tau * 11;
       a.pelvis.position.y += (0.793 - a.pelvis.position.y) * tuck;
       a.upper.rotation.set(0, 0, 0);
       a.face.rotation.set(0, 0, 0);
@@ -1170,16 +1172,33 @@ const wardrobe = (() => {
       a.streaks.visible = true;
       a.streaks.children.forEach((arc, i) => {
         if (i < 3) {
-          arc.rotation.set(0, PI / 2 + (i - 1) * 0.49, -phase * 22 + i * 2.1);
+          arc.rotation.set(0, PI / 2 + (i - 1) * 0.49, -phase * 55 + i * 2.1);
           arc.scale.setScalar(tuck);
         } else {
-          const q = (phase * 4 + (i - 3) / 6) % 1;
+          const q = (phase * 10 + (i - 3) / 6) % 1;
           arc.rotation.set(0, 0, 3.95 + (i % 2 ? -1 : 1) * 1.82 + q * 0.38);
           arc.position.z = -q * 2.2;
           arc.scale.setScalar((0.9 + q * 0.38) * tuck);
           arc.material.opacity = (1 - q) * 0.87;
         }
       });
+    }
+    if (bounce) {
+      const { age, duration, x, z, force } = bounce;
+      const t = age - squashTime;
+      const p = clamp(t / duration, 0, 1);
+      const lift = Math.sin(PI * p);
+      const squash =
+        Math.max(0, 1 - Math.abs(t + 0.016) / 0.06) + 0.65 * Math.max(0, 1 - Math.abs(t - duration) / 0.077);
+      a.upper.scale.set(1.12 + squash * 0.2, 0.92 - squash * 0.27 + lift * 0.08, 1.23 + squash * 0.19);
+      a.pelvis.position.y -= squash * 0.145;
+      // The spin axis is perpendicular to the impulse in the avatar's local frame.
+      const angle = Math.atan2(x, z) - a.g.rotation.y;
+      const turn = force >= 8 ? tau * smooth(p) : 0.94 * lift;
+      a.pelvis.quaternion.setFromAxisAngle(new V(Math.cos(angle), 0, -Math.sin(angle)), turn);
+      for (const arm of a.arms) arm.shoulder.rotation.z = arm.s * (0.63 + 1.36 * lift);
+      for (const eye of a.eyes) eye.scale.y *= 1 - 0.92 * clamp(squash * 1.4, 0, 1);
+      a.shadow.scale.set(1.62 - 0.21 * bounce.y, 0.8, 1.21 - 0.16 * bounce.y);
     }
     if (impact) {
       const p = 1 - impact / 0.42;
@@ -1484,7 +1503,8 @@ const wardrobe = (() => {
   function nearby(students) {
     for (const peer of peers) if (peer) peer.g.visible = false;
     for (const a of students) {
-      if (!a.g.visible || a.g.position.distanceToSquared(camera.position) > 144) continue;
+      if (!a.g.visible || a.g.position.distanceToSquared(camera.position) > (a.reaction ? 484 : 144))
+        continue;
       const i = a.n;
       if (!peers[i]) {
         peers[i] = avatar(studentLook(i));
@@ -1506,7 +1526,14 @@ const wardrobe = (() => {
         shoulder.rotation.z = s * 0.15 + (s === 1 ? wave * (1.86 + 0.27 * Math.sin(clock * 13)) : 0);
       peer.charm.rotation.z = 0.17 + 0.32 * Math.sin(a.step);
       peer.tail.rotation.x = 0.15 * Math.sin(a.step);
+      const b = a.reaction;
+      peer.shadow.position.y = 0.074 - (b?.y || 0) / a.g.scale.y;
       drape(peer);
+      if (b && b.age < squashTime + b.duration + b.hop) roll(peer, 0, Math.max(0, 0.42 - b.age), b);
+      else if (peer.recoiling) {
+        roll(peer, 0, 0);
+        peer.shadow.scale.set(1.63, 0.8, 1.24);
+      }
     }
   }
   // Network outfits use bounded indices only. No remote colours or assets.

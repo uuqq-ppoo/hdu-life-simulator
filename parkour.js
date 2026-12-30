@@ -2,15 +2,21 @@
 // Heights are relative to the paving. Use the same ballistic arc in both modes.
 const jumpState = { y: 0, velocity: 0, landing: 0, queued: 0 };
 // Seconds and metres. Keep the camera and the ground shadow outside the spinning joint.
-const dashDuration = 1.2,
+const dashDuration = 3,
   dashCooldown = 4;
-const dash = { left: 0, cooldown: 0, angle: 0, pushX: 0, pushZ: 0, impact: 0 };
+const dash = { left: 0, cooldown: 0, angle: 0, bounce: null, impact: 0 };
 function clearDash(reset = false) {
-  dash.left = dash.impact = dash.pushX = dash.pushZ = 0;
+  dash.left = dash.impact = 0;
+  dash.bounce = null;
   if (reset) dash.cooldown = 0;
 }
 function rollDash() {
-  if (!ready || panel.open || air || travel || dash.cooldown || dash.impact > 0.17) return;
+  if (!ready || panel.open || air || travel || dash.bounce) return;
+  if (dash.left) {
+    dash.left = 0;
+    return;
+  }
+  if (dash.cooldown) return;
   if (race.active && (race.phase !== "run" || race.slide || race.flight || race.dist < race.underGate))
     return;
   dash.left = dashDuration;
@@ -19,61 +25,97 @@ function rollDash() {
   if (!race.active) goal = null;
 }
 function dashTick(dt) {
-  dash.left = Math.max(0, dash.left - dt);
-  dash.cooldown = Math.max(0, dash.cooldown - dt);
+  dash.left = dash.left <= dt + 1e-7 ? 0 : dash.left - dt;
+  dash.cooldown = dash.cooldown <= dt + 1e-7 ? 0 : dash.cooldown - dt;
   dash.impact = Math.max(0, dash.impact - dt);
 }
 function dashHUD() {
   const b = $("#roll");
   b.hidden = air || !!travel;
-  const label = dash.left ? "滚动中" : dash.cooldown ? dash.cooldown.toFixed(1) + "s" : "滚动";
+  const label = dash.left ? "刹车" : dash.cooldown ? dash.cooldown.toFixed(1) + "s" : "滚动";
   if (b.firstElementChild.textContent !== label) b.firstElementChild.textContent = label;
   b.classList.toggle("rolling", dash.left > 0);
   b.classList.toggle("recharging", !dash.left && dash.cooldown > 0);
-  b.style.setProperty("--charge", (1 - dash.cooldown / dashCooldown) * 360 + "deg");
-  b.disabled = !!(dash.cooldown || (race.active && (race.phase !== "run" || race.slide || race.flight)));
+  const fraction = dash.left ? dash.left / dashDuration : 1 - dash.cooldown / dashCooldown;
+  b.style.setProperty("--charge", fraction * 360 + "deg");
+  if (b.getAttribute("aria-label") !== (dash.left ? "停止滚动" : "滚动冲刺"))
+    b.setAttribute("aria-label", dash.left ? "停止滚动" : "滚动冲刺");
+  b.disabled = !!(
+    dash.bounce ||
+    (dash.cooldown && !dash.left) ||
+    (race.active && (race.phase !== "run" || race.slide || race.flight))
+  );
+}
+// Hold the squash for a few frames, then follow an arc under the same gravity as a jump.
+// Integrating displacement from elapsed time keeps the bounce consistent on slow phones.
+const squashTime = 0.065;
+function rebound(x, z, force, height = 0, track = false) {
+  const launch = Math.min(5.1 + force * 0.32, Math.sqrt(44 * Math.max(0, 3.88 - height)));
+  const duration = (launch + Math.sqrt(launch * launch + 44 * height)) / 22;
+  const hop = duration * 0.34;
+  const distance = track ? (force >= 10 ? laneWidth : 1.45) : 0.65 + force * 0.49;
+  return { x, z, force, height, launch, duration, hop, distance, age: 0, y: height, travel: 0 };
+}
+function stepRebound(b, dt) {
+  b.age += dt;
+  const t = Math.max(0, b.age - squashTime);
+  const p = Math.min(1, t / b.duration),
+    q = clamp((t - b.duration) / b.hop, 0, 1);
+  b.y = p < 1 ? Math.max(0, b.height + t * (b.launch - 11 * t)) : 11 * b.hop ** 2 * q * (1 - q);
+  const distance = b.distance * (0.9 * p * (1.3 - 0.3 * p) + 0.1 * q * (2 - q));
+  const delta = distance - b.travel;
+  b.travel = distance;
+  return delta;
+}
+function bounceMotion(dt) {
+  const b = dash.bounce;
+  const delta = stepRebound(b, dt);
+  jumpState.y = b.y;
+  point.y = eyeHeight + b.y;
+  if (b.age >= squashTime + b.duration + b.hop) {
+    dash.bounce = null;
+    jumpState.landing = 0.13;
+  }
+  return [delta * b.x, delta * b.z];
 }
 function bumpPlayer(x, z, force) {
-  if (air || travel || panel.open || (race.active && (race.phase !== "run" || race.flight))) return;
+  if (
+    air ||
+    travel ||
+    panel.open ||
+    dash.bounce ||
+    (race.active && (race.phase !== "run" || race.flight || race.dist < race.underGate))
+  )
+    return;
   dash.left = 0;
   dash.impact = 0.42;
-  if (race.active) {
-    if (race.dist < race.underGate) return;
-    // Stay on the track. A strong lateral impact can knock a runner one lane over.
-    const side = Math.sign(x) || 1;
-    if (force >= 10) race.target = clamp(Math.round(point.x / laneWidth) + side, -1, 1);
-    dash.pushX = side * force;
-    return;
-  }
   goal = null;
-  dash.pushX = x * force;
-  dash.pushZ = z * force;
-  if (!jumpState.y) jumpState.velocity = Math.max(jumpState.velocity, Math.min(4.2, force * 0.31));
+  jumpState.velocity = jumpState.queued = jumpState.landing = 0;
+  dash.bounce = rebound(x, z, force, jumpState.y, race.active);
+  if (race.active) {
+    race.spin = race.slide = 0;
+    const current = Math.round(point.x / laneWidth);
+    race.target = clamp(current + (force >= 10 ? Math.sign(x) : 0), -1, 1);
+  }
 }
 function dashMotion(dt, vx, vz, speed) {
   const len = Math.hypot(vx, vz);
+  if (dash.bounce) {
+    dashTick(dt);
+    return bounceMotion(dt);
+  }
   if (dash.left) {
     const target = len > 0.1 ? Math.atan2(vx, -vz) : yaw;
-    // A/D and the stick can steer. Pick the initial direction immediately, then limit turns.
-    dash.angle += clamp(shortest(target - dash.angle), -dt * 5, dt * 5);
+    dash.angle += clamp(shortest(target - dash.angle), -dt * 6.5, dt * 6.5);
     if (dash.left === dashDuration) dash.angle = target;
-    vx = Math.sin(dash.angle) * 14;
-    vz = -Math.cos(dash.angle) * 14;
     heading = PI - dash.angle;
-  } else {
-    const k = (speed * (dash.impact > 0.2 ? 0.14 : 1)) / Math.max(1, len);
-    vx *= k;
-    vz *= k;
+    const distance = 18 * Math.min(dt, dash.left);
+    dashTick(dt);
+    return [Math.sin(dash.angle) * distance, -Math.cos(dash.angle) * distance];
   }
-  const decay = Math.exp(-4.5 * dt),
-    impulse = (1 - decay) / 4.5;
-  const dx = vx * dt + dash.pushX * impulse,
-    dz = vz * dt + dash.pushZ * impulse;
-  dash.pushX *= decay;
-  dash.pushZ *= decay;
-  if (Math.hypot(dash.pushX, dash.pushZ) < 0.035) dash.pushX = dash.pushZ = 0;
+  const k = (speed * dt) / Math.max(1, len);
   dashTick(dt);
-  return [dx, dz];
+  return [vx * k, vz * k];
 }
 function groundPlayer() {
   clearDash();
@@ -83,6 +125,7 @@ function sprinting() {
   return dash.left > 0 || race.active || keys.has("shift") || Math.hypot(stick.x, stick.y) > 0.86;
 }
 function leap() {
+  if (dash.bounce) return;
   if (!ready || travel || air || panel.open || (race.active && race.phase !== "run")) return;
   if (race.active) {
     if (race.flight || race.dist < race.underGate) return;
@@ -104,6 +147,7 @@ function leap() {
   j.landing = j.queued = 0;
 }
 function airborne(dt) {
+  if (dash.bounce) return;
   const j = jumpState;
   j.landing = Math.max(0, j.landing - dt);
   j.queued = Math.max(0, j.queued - dt);
@@ -283,6 +327,9 @@ function stageAt(r, n) {
 function slide() {
   const r = race;
   if (panel.open || r.phase !== "run" || r.flight > 0 || r.slide > 0) return;
+  // A late slide lets the player recover before the next obstacle.
+  if (dash.bounce && dash.bounce.age < squashTime + dash.bounce.duration * 0.72) return;
+  dash.bounce = null;
   if (jumpState.y > 0) jumpState.velocity = -21;
   dash.left = 0;
   r.slide = 0.83;
@@ -599,6 +646,7 @@ function collect(kind) {
   if (kind === "X") r.double = 7;
   if (kind === "S") r.shield = true;
   if (kind === "F") {
+    dash.bounce = null;
     r.lift = jumpState.y;
     dash.left = 0;
     r.flight = 4;
@@ -739,15 +787,15 @@ function updateRace(dt) {
     dt -= step;
     r.time += step;
     dashTick(step);
-    if (r.dist >= r.underGate) {
-      const rate = dash.impact > 0.23 ? 2 : 15;
-      point.x = clamp(
-        point.x + clamp(laneWidth * r.target - point.x, -step * rate, step * rate) + dash.pushX * step,
-        -laneWidth - 0.38,
-        laneWidth + 0.38,
-      );
+    if (dash.bounce) {
+      const bounce = dash.bounce;
+      const [dx] = bounceMotion(step);
+      const edge = laneWidth + 0.76;
+      point.x = clamp(point.x + dx, -edge, edge);
+      if (Math.abs(point.x) >= edge) bounce.x *= -0.52;
+    } else if (r.dist >= r.underGate) {
+      point.x += clamp(laneWidth * r.target - point.x, -step * 15, step * 15);
     }
-    dash.pushX *= Math.exp(-9 * step);
     r.dist += step * r.speed;
     point.z = startZ - (r.dist - r.section * sectorLength);
     for (const k of ["slide", "spin", "magnet", "double", "priority", "flash", "grace"])

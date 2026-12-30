@@ -41,7 +41,7 @@ const rooms = (() => {
   };
   const roster = () => session?.people || [];
   const local = () => roster().find((p) => p.id === session.id);
-  const invite = () => (lan || publicPage + "?v=16") + "#room=" + session.code;
+  const invite = () => (lan || publicPage + "?v=17") + "#room=" + session.code;
 
   function show(message = "", code = pageCode()) {
     if (!ready || race.active) return;
@@ -148,8 +148,8 @@ const rooms = (() => {
     if (session !== s) return;
     if (!window.Peer || !window.RTCPeerConnection)
       return disconnect("当前浏览器不支持联机，请用系统浏览器、Chrome 或 Safari 打开。");
-    const hostId = "hdu16-" + s.code;
-    const peer = (s.peer = new Peer(s.owner ? hostId : "hdu16-g-" + token(18), { secure: true, debug: 0 }));
+    const hostId = "hdu17-" + s.code;
+    const peer = (s.peer = new Peer(s.owner ? hostId : "hdu17-g-" + token(18), { secure: true, debug: 0 }));
     const alive = () => session === s && s.peer === peer;
     let failed = false;
     const retry = () => {
@@ -309,6 +309,7 @@ const rooms = (() => {
   function posePacket() {
     const q = (n) => Math.round(n * 100) / 100;
     const p = race.active && !race.match ? race.back.pos : point;
+    const b = race.active && !race.match ? null : dash.bounce;
     const state = [
       q(p.x),
       q(p.z),
@@ -327,11 +328,16 @@ const rooms = (() => {
       q(dash.impact),
       +(panel.open || (race.active && (!race.match || race.phase !== "run" || race.dist < race.underGate))),
       racing() ? q(race.time) : 0,
+      // Reconstruct the squash, somersault and landing from the same arc on each screen.
+      b ? q(b.age) : 0,
+      b ? b.force : 0,
+      b ? q(Math.atan2(b.x, b.z)) : 0,
+      b ? q(b.height) : 0,
     ];
     return { state, look: wardrobe.outfit() };
   }
   function validPose(o) {
-    if (!Array.isArray(o?.state) || o.state.length !== 17 || !o.state.every(Number.isFinite)) return false;
+    if (!Array.isArray(o?.state) || o.state.length !== 21 || !o.state.every(Number.isFinite)) return false;
     const [x, z, h, j, w, r, a, stars, hits] = o.state;
     return (
       Math.abs(x) <= 160 &&
@@ -352,6 +358,13 @@ const rooms = (() => {
       [0, 1].includes(o.state[15]) &&
       o.state[16] >= 0 &&
       o.state[16] < 130 &&
+      o.state[17] >= 0 &&
+      o.state[17] <= 2 &&
+      o.state[18] >= 0 &&
+      o.state[18] <= 17 &&
+      Math.abs(o.state[19]) <= 3.15 &&
+      o.state[20] >= 0 &&
+      o.state[20] <= 4 &&
       w >= 0 &&
       w <= 1 &&
       [0, 1].includes(r) &&
@@ -466,7 +479,7 @@ const rooms = (() => {
     for (const u of s.people) {
       const p = u.state;
       const track = p[13] >= 0;
-      if (p[6] || p[15] || p[11] || p[14] || time < (s.lock.get(u.id) || 0)) continue;
+      if (p[6] || p[15] || p[11] || p[14] || p[18] || time < (s.lock.get(u.id) || 0)) continue;
       if (track && (!s.match || s.match.over || !s.match.runners.some((r) => r.id === u.id && !r.result)))
         continue;
       const elapsed = track ? (time - s.match.start) / 1000 : 0;
@@ -480,10 +493,13 @@ const rooms = (() => {
     }
     s.previous.clear();
     const hit = (a, x, z, force) => {
-      s.lock.set(a.u.id, time + 760);
+      s.lock.set(a.u.id, time + (force >= 14 ? 1370 : 980));
       const event = { seq: ++s.sequence, x, z, force, round: a.track ? s.match.key : "" };
       s.impulses.set(a.u.id, { event, expires: time + 550 });
-      if (a.u.id === 0) bumpPlayer(x, z, force);
+      if (a.u.id === 0) {
+        bumpPlayer(x, z, force);
+        Object.assign(a.u, posePacket());
+      }
     };
     for (let i = 0; i < bodies.length; i++) {
       const a = bodies[i];
@@ -505,9 +521,21 @@ const rooms = (() => {
         const t = clamp(closing / (speed2 || 1), 0, 1);
         const height = (a.y - b.y) * t + (a.prev.y - b.prev.y) * (1 - t);
         if (Math.hypot(dx + t * vx, dz + t * vz, height) > 1.58) continue;
-        const d = Math.hypot(dx, dz);
-        let nx = d > 0.02 ? dx / d : -1,
-          nz = d > 0.02 ? dz / d : 0;
+        // First contact, not the previous packet's centre line, sets the angle
+        // of a glancing hit. Both players receive opposite normals.
+        const entry = clamp(
+          t -
+            Math.sqrt(
+              Math.max(0, 1.58 ** 2 - height ** 2 - (dx + t * vx) ** 2 - (dz + t * vz) ** 2) / (speed2 || 1),
+            ),
+          0,
+          t,
+        );
+        const cx = dx + entry * vx,
+          cz = dz + entry * vz;
+        const d = Math.hypot(cx, cz);
+        let nx = d > 0.02 ? cx / d : -1,
+          nz = d > 0.02 ? cz / d : 0;
         // On a narrow track, turn a rear impact into a sideways nudge.
         if (a.track) {
           nx = Math.abs(nx) < 0.2 ? -1 : Math.sign(nx);
@@ -964,7 +992,7 @@ const rooms = (() => {
         if (p.state[13] < 0 || Math.floor(p.state[13] / sectorLength) !== race.section) continue;
         z = point.z + race.dist - trackDistance(p.state, race.route, race.time);
       }
-      const lerp = Math.hypot(a.x - x, a.z - z) > 8 ? 1 : 1 - Math.exp(-dt * 24);
+      const lerp = Math.hypot(a.x - x, a.z - z) > 8 ? 1 : 1 - Math.exp(-dt * (p.state[18] ? 36 : 24));
       a.x += (x - a.x) * lerp;
       a.z = racing() ? z : a.z + (z - a.z) * lerp;
       a.j += (j - a.j) * lerp;
@@ -1044,7 +1072,13 @@ const rooms = (() => {
         runPose(actor, p.state[9], p.state[10], p.state[11]);
       }
       wardrobe.drape(actor, !racing() && w < 0.09 && !a.j && !p.state[12]);
-      wardrobe.roll(actor, p.state[12], p.state[14]);
+      const [, force, direction, height] = p.state.slice(17);
+      const b = force ? rebound(Math.sin(direction), Math.cos(direction), force, height, racing()) : null;
+      if (b) {
+        b.age = p.state[17];
+        b.y = a.j;
+      }
+      wardrobe.roll(actor, p.state[12], p.state[14], b);
     }
   }
   function map(ctx) {
