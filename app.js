@@ -46,7 +46,8 @@ const paths = {
   star: "m12 2 3.3 6.6 7.2 1-5.3 5.2 1.3 7.1-6.5-3.4L5.4 22l1.3-7.2-5.2-5.2 7.2-1z",
   arrow: "M12 4l8 8-8 8m7-8H3",
 };
-const icon = (k) => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="' + paths[k] + '"/></svg>';
+const icon = (k) =>
+  '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="' + paths[k] + '"/></svg>';
 document.querySelectorAll("[data-icon]").forEach((n) => (n.innerHTML = icon(n.dataset.icon)));
 let toastTimer;
 function toast(t) {
@@ -71,7 +72,7 @@ function modal(title, html) {
 const intro = () =>
   modal(
     "漫游指南",
-    "<h3>在校园里走走</h3><p>拖动画面转动视角，点地面向前走。电脑用 WASD 或方向键移动，按住 Shift 跑，空格跳。手机把摇杆推到底就能跑，点右下角跳跃。</p><h3>换装</h3><p>按 C 或点左上角「换装」，选套装或自由搭配。拖动人物转身，保存后漫游和跑酷都会穿上新搭配。</p><h3>校园跑酷</h3><p>按 P 选赛道，A / D 换道，空格跳栏。按 R 重跑，Esc 暂停。</p><h3>换个角度</h3><p>点底部按钮或按 V 切换第一、第三人称。第三人称可以绕着自己看，用滚轮或双指调整距离。按 Q、E 左右转，按 L 用鼠标自由环顾，Esc 释放鼠标。点“俯瞰”升到空中。点击地标可以直达，点指南针朝北，小房子带你回南门。</p><h3>扫码联机</h3><p>点「联机」建房，让同学扫码加入。点同学旁的「集合」到他身边。参赛同学点「准备参赛」，房主选好赛道后点「一起开跑」。联机时不能暂停。</p><h3>分享给同学</h3><p>点击左上方的校区名显示二维码。拍照会保存一张不带按钮的风景图。</p><small>本作品为杭电回访母校活动创作。校园经艺术化建模，建筑比例与道路位置有所调整，仅供游览。</small>",
+    "<h3>在校园里走走</h3><p>拖动画面转动视角，点地面向前走。电脑用 WASD 或方向键移动，按住 Shift 跑，空格跳。手机把摇杆推到底就能跑，点右下角跳跃。按 F 或点「滚动」冲刺，方向键或摇杆可以转弯。每 4 秒一次，撞到墙会弹开。联机时撞到同学，双方都会后退。</p><h3>换装</h3><p>按 C 或点左上角「换装」，选套装或自由搭配。拖动人物转身，保存后漫游和跑酷都会穿上新搭配。</p><h3>校园跑酷</h3><p>按 P 选赛道，A / D 换道，空格跳栏。按 R 重跑，Esc 暂停。</p><h3>换个角度</h3><p>点底部按钮或按 V 切换第一、第三人称。第三人称可以绕着自己看，用滚轮或双指调整距离。按 Q、E 左右转，按 L 用鼠标自由环顾，Esc 释放鼠标。点“俯瞰”升到空中。点击地标可以直达，点指南针朝北，小房子带你回南门。</p><h3>扫码联机</h3><p>点「联机」建房，让同学扫码加入。点同学旁的「集合」到他身边。参赛同学点「准备参赛」，房主选好赛道后点「一起开跑」。联机时不能暂停。</p><h3>分享给同学</h3><p>点击左上方的校区名显示二维码。拍照会保存一张不带按钮的风景图。</p><small>本作品为杭电回访母校活动创作。校园经艺术化建模，建筑比例与道路位置有所调整，仅供游览。</small>",
   );
 $("#help").onclick = intro;
 $("#closetButton").onclick = wardrobe.open;
@@ -111,7 +112,8 @@ $("#full").onclick = async () => {
 document.onfullscreenchange = () => {
   $("#full").innerHTML = icon(document.fullscreenElement ? "exit" : "full");
 };
-const entranceYaw = () => (innerWidth < innerHeight ? 0.395 : innerWidth / innerHeight < 1.52 ? 0.143 : 0.184);
+const entranceYaw = () =>
+  innerWidth < innerHeight ? 0.395 : innerWidth / innerHeight < 1.52 ? 0.143 : 0.184;
 let renderer,
   sky,
   light,
@@ -210,7 +212,8 @@ function updateCamera(dt) {
       ? horizontal
         ? clamp(92 - 22 * camera.aspect, 55, 70)
         : 74
-      : clamp(fov + (horizontal ? 0 : 24), 28, 96)) + (sprinting() && !air ? player.weight * 4 : 0);
+      : clamp(fov + (horizontal ? 0 : 24), 28, 96)) +
+    (sprinting() && !air ? player.weight * 4 + Math.min(1, dash.left * 4) * 5 : 0);
   camera.rotation.set(pitch, -yaw, 0, "YXZ");
   camera.position.copy(point);
   camera.position.y += head;
@@ -229,7 +232,8 @@ function updateCamera(dt) {
     backRay.set(pivot, boom);
     for (const bounds of cameraWalls) {
       if (bounds.containsPoint(pivot)) continue;
-      if (backRay.intersectBox(bounds, hit)) range = Math.min(range, Math.max(0, hit.distanceTo(pivot) - 0.08));
+      if (backRay.intersectBox(bounds, hit))
+        range = Math.min(range, Math.max(0, hit.distanceTo(pivot) - 0.08));
     }
     armLength = Math.min(range, armLength + (range - armLength) * (1 - Math.exp(-10 * dt)));
     camera.position.copy(pivot).addScaledVector(boom, armLength);
@@ -290,7 +294,8 @@ function moveStudents(dt, strideX, strideZ) {
   const moving = distance > 0.0001;
   if (race.active)
     heading +=
-      shortest(PI - 0.36 * clamp(race.target * laneWidth - point.x, -1, 1) - heading) * (1 - Math.exp(-14 * dt));
+      shortest(PI - 0.36 * clamp(race.target * laneWidth - point.x, -1, 1) - heading) *
+      (1 - Math.exp(-14 * dt));
   else if (moving) heading += shortest(Math.atan2(strideX, strideZ) - heading) * (1 - Math.exp(-16 * dt));
   else if (!third) heading = PI - yaw;
   player.g.position.set(point.x, 0.055 + jumpState.y, point.z);
@@ -305,7 +310,11 @@ function moveStudents(dt, strideX, strideZ) {
     runPose(player, race.slide, race.spin, race.flight);
   }
   player.tail.rotation.x = 0.18 * Math.sin(player.step) * player.weight + jumpState.y * 0.23;
-  wardrobe.drape(player, !race.active && !moving && player.weight < 0.09 && !jumpState.y && !jumpState.landing);
+  wardrobe.drape(
+    player,
+    !race.active && !moving && player.weight < 0.09 && !jumpState.y && !jumpState.landing,
+  );
+  wardrobe.roll(player, dash.left, dash.impact);
   for (const a of peds) {
     const { g, n, speed, t } = a;
     const pair = n >= 26;
@@ -467,6 +476,7 @@ function setup() {
   $("#loading").hidden = true;
 }
 function stopMoving() {
+  if (!race.active) clearDash();
   keys.clear();
   goal = null;
   touch.clear();
@@ -584,6 +594,11 @@ const movingKeys = ["w", "a", "s", "d", "arrowleft", "arrowright", "arrowup", "a
 document.addEventListener("keydown", (e) => {
   if (panel.open || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
+  if (k === "f") {
+    e.preventDefault();
+    if (!e.repeat) rollDash();
+    return;
+  }
   if (race.active) {
     if (
       ["escape", "r", "a", "d", "w", "s", "arrowdown", "arrowleft", "arrowright", "arrowup", " "].includes(k)
@@ -656,7 +671,10 @@ view.onpointerup = (e) => {
   touch.delete(e.pointerId);
   if (!p || p.m > 7 || document.pointerLockElement === view) return;
   const ray = new T.Raycaster();
-  ray.setFromCamera(new T.Vector2((2 * e.clientX) / innerWidth - 1, 1 - (2 * e.clientY) / innerHeight), camera);
+  ray.setFromCamera(
+    new T.Vector2((2 * e.clientX) / innerWidth - 1, 1 - (2 * e.clientY) / innerHeight),
+    camera,
+  );
   const end = ray.ray.intersectPlane(new T.Plane(new V(0, 1, 0), 0), new V());
   if (!end || Math.abs(end.x) > 160 || Math.abs(end.z) > 200) return;
   if (air) {
@@ -714,11 +732,11 @@ function motion(dt) {
       return;
     }
   }
-  const len = Math.hypot(vx, vz);
+  const [mx, mz] = dashMotion(dt, vx, vz, speed);
+  const len = Math.hypot(mx, mz);
   if (len > 0) {
-    const k = (speed * dt) / Math.max(1, len),
-      x = clamp(point.x + k * vx, -155, 155),
-      z = clamp(point.z + k * vz, -198, 176);
+    const x = clamp(point.x + mx, -155, 155),
+      z = clamp(point.z + mz, -198, 176);
     let moved = false;
     const lastX = point.x,
       lastZ = point.z;
@@ -730,6 +748,9 @@ function motion(dt) {
       if (air || !blocked(point.x, point.z + stepZ)) point.z += stepZ;
     }
     moved = Math.hypot(point.x - lastX, point.z - lastZ) > 0.0001;
+    if (dash.left && Math.hypot(point.x - lastX, point.z - lastZ) < 0.52 * len) {
+      bumpPlayer(-mx / len, -mz / len, 6);
+    }
     if (!moved && goal) {
       goal = null;
       toast("前面有障碍，换个方向试试");
@@ -751,7 +772,9 @@ function life() {
       31 + 9 * Math.sin(i * 56) + 2 * Math.cos(clock * 0.5 + i),
       54 + 16 * Math.sin(i * 31) + i * 4,
     );
-    b.children.forEach((wing, s) => (wing.rotation.z = (s ? 1 : -1) * (0.33 + Math.sin(clock * 5 + i) * 0.3)));
+    b.children.forEach(
+      (wing, s) => (wing.rotation.z = (s ? 1 : -1) * (0.33 + Math.sin(clock * 5 + i) * 0.3)),
+    );
   });
 }
 const placeGroups = [
@@ -843,6 +866,7 @@ function animate(now) {
     prevZ = point.z,
     walking = !air && !travel;
   motion(dt);
+  dashHUD();
   updateCamera(dt);
   moveStudents(dt, walking ? point.x - prevX : 0, walking ? point.z - prevZ : 0);
   rooms.draw(dt);
@@ -1011,7 +1035,9 @@ function shopDirectory(c, list, search, filter) {
           ? "教超 教育超市 超市"
           : "";
     const zone = s.site.pin[3] < -105 ? "生活区" : "教学区";
-    return (!filter || s.site === filter) && match(s.name, s.nearby ? "" : s.type, s.site.name, aliases, zone);
+    return (
+      (!filter || s.site === filter) && match(s.name, s.nearby ? "" : s.type, s.site.name, aliases, zone)
+    );
   });
   const others = filter
     ? []

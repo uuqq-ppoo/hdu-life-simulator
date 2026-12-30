@@ -1,11 +1,86 @@
 "use strict";
 // Heights are relative to the paving. Use the same ballistic arc in both modes.
 const jumpState = { y: 0, velocity: 0, landing: 0, queued: 0 };
+// Seconds and metres. Keep the camera and the ground shadow outside the spinning joint.
+const dashDuration = 1.2,
+  dashCooldown = 4;
+const dash = { left: 0, cooldown: 0, angle: 0, pushX: 0, pushZ: 0, impact: 0 };
+function clearDash(reset = false) {
+  dash.left = dash.impact = dash.pushX = dash.pushZ = 0;
+  if (reset) dash.cooldown = 0;
+}
+function rollDash() {
+  if (!ready || panel.open || air || travel || dash.cooldown || dash.impact > 0.17) return;
+  if (race.active && (race.phase !== "run" || race.slide || race.flight || race.dist < race.underGate))
+    return;
+  dash.left = dashDuration;
+  dash.cooldown = dashCooldown;
+  dash.angle = yaw;
+  if (!race.active) goal = null;
+}
+function dashTick(dt) {
+  dash.left = Math.max(0, dash.left - dt);
+  dash.cooldown = Math.max(0, dash.cooldown - dt);
+  dash.impact = Math.max(0, dash.impact - dt);
+}
+function dashHUD() {
+  const b = $("#roll");
+  b.hidden = air || !!travel;
+  const label = dash.left ? "滚动中" : dash.cooldown ? dash.cooldown.toFixed(1) + "s" : "滚动";
+  if (b.firstElementChild.textContent !== label) b.firstElementChild.textContent = label;
+  b.classList.toggle("rolling", dash.left > 0);
+  b.classList.toggle("recharging", !dash.left && dash.cooldown > 0);
+  b.style.setProperty("--charge", (1 - dash.cooldown / dashCooldown) * 360 + "deg");
+  b.disabled = !!(dash.cooldown || (race.active && (race.phase !== "run" || race.slide || race.flight)));
+}
+function bumpPlayer(x, z, force) {
+  if (air || travel || panel.open || (race.active && (race.phase !== "run" || race.flight))) return;
+  dash.left = 0;
+  dash.impact = 0.42;
+  if (race.active) {
+    if (race.dist < race.underGate) return;
+    // Stay on the track. A strong lateral impact can knock a runner one lane over.
+    const side = Math.sign(x) || 1;
+    if (force >= 10) race.target = clamp(Math.round(point.x / laneWidth) + side, -1, 1);
+    dash.pushX = side * force;
+    return;
+  }
+  goal = null;
+  dash.pushX = x * force;
+  dash.pushZ = z * force;
+  if (!jumpState.y) jumpState.velocity = Math.max(jumpState.velocity, Math.min(4.2, force * 0.31));
+}
+function dashMotion(dt, vx, vz, speed) {
+  const len = Math.hypot(vx, vz);
+  if (dash.left) {
+    const target = len > 0.1 ? Math.atan2(vx, -vz) : yaw;
+    // A/D and the stick can steer. Pick the initial direction immediately, then limit turns.
+    dash.angle += clamp(shortest(target - dash.angle), -dt * 5, dt * 5);
+    if (dash.left === dashDuration) dash.angle = target;
+    vx = Math.sin(dash.angle) * 14;
+    vz = -Math.cos(dash.angle) * 14;
+    heading = PI - dash.angle;
+  } else {
+    const k = (speed * (dash.impact > 0.2 ? 0.14 : 1)) / Math.max(1, len);
+    vx *= k;
+    vz *= k;
+  }
+  const decay = Math.exp(-4.5 * dt),
+    impulse = (1 - decay) / 4.5;
+  const dx = vx * dt + dash.pushX * impulse,
+    dz = vz * dt + dash.pushZ * impulse;
+  dash.pushX *= decay;
+  dash.pushZ *= decay;
+  if (Math.hypot(dash.pushX, dash.pushZ) < 0.035) dash.pushX = dash.pushZ = 0;
+  dashTick(dt);
+  return [dx, dz];
+}
 function groundPlayer() {
+  clearDash();
   Object.assign(jumpState, { y: 0, velocity: 0, landing: 0, queued: 0 });
 }
 function sprinting() {
-  return race.active || keys.has("shift") || Math.hypot(stick.x, stick.y) > 0.86;
+  return dash.left > 0 || race.active || keys.has("shift") || Math.hypot(stick.x, stick.y) > 0.86;
 }
 function leap() {
   if (!ready || travel || air || panel.open || (race.active && race.phase !== "run")) return;
@@ -209,6 +284,7 @@ function slide() {
   const r = race;
   if (panel.open || r.phase !== "run" || r.flight > 0 || r.slide > 0) return;
   if (jumpState.y > 0) jumpState.velocity = -21;
+  dash.left = 0;
   r.slide = 0.83;
   r.spin = 0;
 }
@@ -252,7 +328,7 @@ function runPose(a, slideTime, spinTime, flight) {
 
 function bestTime(id) {
   try {
-    return Number(localStorage.getItem("hdu.run.v3." + id)) || race.records[id] || 0;
+    return Number(localStorage.getItem("hdu.run.v4." + id)) || race.records[id] || 0;
   } catch {
     return race.records[id] || 0;
   }
@@ -269,7 +345,7 @@ function raceMenu() {
   <div class="boostGuide">${Object.values(boosts)
     .map(([title, color, info]) => `<span><b style="border-color:${color}">${title}</b>${info}</span>`)
     .join("")}</div>
-  <small>自动起跑，沿途捡道具。计时赛每颗星减 0.2 秒，碰撞加 2 秒。</small></div>`,
+  <small>按 F 或点「滚动」冲刺，滑铲会结束滚动。按实际用时计分，每颗星减 0.2 秒，撞障碍加 2 秒。</small></div>`,
   );
   panel.querySelectorAll("[data-race]").forEach((b) => (b.onclick = () => startRace(+b.dataset.race)));
 }
@@ -333,6 +409,7 @@ function startRace(id, match = null) {
   light.shadow.needsUpdate = true;
   stopMoving();
   groundPlayer();
+  clearDash(true);
   third = true;
   syncMode(false);
   point.set(0, eyeHeight, startZ);
@@ -366,6 +443,7 @@ function leaveRace() {
   ({ yaw, pitch, third, heading, fov } = back);
   stopMoving();
   groundPlayer();
+  clearDash(true);
   syncMode(back.air);
   document.body.classList.remove("racing");
   panel.close();
@@ -394,9 +472,7 @@ function resumeRace() {
 function finishRace() {
   const r = race,
     best = bestTime(r.id),
-    final = r.route.endless
-      ? Math.floor(r.dist)
-      : +(courseDuration(r.route) + r.hits * 2 - r.stars * 0.2).toFixed(2);
+    final = r.route.endless ? Math.floor(r.dist) : +(r.time + r.hits * 2 - r.stars * 0.2).toFixed(2);
   r.phase = "end";
   if (r.match) {
     rooms.finish();
@@ -406,7 +482,7 @@ function finishRace() {
   if (record) {
     r.records[r.id] = final;
     try {
-      localStorage.setItem("hdu.run.v3." + r.id, String(final));
+      localStorage.setItem("hdu.run.v4." + r.id, String(final));
     } catch {}
   }
   raceDialog(
@@ -465,6 +541,7 @@ function initRun() {
   $("#pauseRun").onclick = pauseRace;
   for (const [id, action] of [
     ["jump", leap],
+    ["roll", rollDash],
     ["hop", leap],
     ["slide", slide],
     ["toLeft", () => lane(-1)],
@@ -498,7 +575,7 @@ function raceCamera() {
   const a = camera.aspect,
     r = race;
   const distance = a < 0.88 ? Math.max(7.6, 4.45 / a) : 6.65;
-  camera.fov = a < 0.88 ? 71 : 60;
+  camera.fov = (a < 0.88 ? 71 : 60) + 5 * Math.min(1, dash.left * 4);
   camera.position.set(
     point.x * 0.36 + Math.sin(clock * 64) * r.shake * 0.18,
     3.65 + jumpState.y * 0.51,
@@ -523,6 +600,7 @@ function collect(kind) {
   if (kind === "S") r.shield = true;
   if (kind === "F") {
     r.lift = jumpState.y;
+    dash.left = 0;
     r.flight = 4;
     r.slide = r.spin = 0;
     jumpState.velocity = 0;
@@ -568,6 +646,7 @@ function passRow(row) {
       r.shield = false;
       feedback("护盾挡住了碰撞", false);
     } else {
+      dash.left = 0;
       r.hits++;
       r.combo = 0;
       r.shake = 1;
@@ -605,7 +684,8 @@ function raceHUD() {
     r.place + " · " + Math.floor(r.dist) + (endless ? "" : " / " + r.route.length) + " m";
   $("#runStars").textContent = "★ " + r.stars;
   $("#runHits").textContent = endless ? "♥".repeat(Math.max(0, 3 - r.hits)) : "碰撞 " + r.hits;
-  $("#runFill").style.transform = "scaleX(" + (endless ? (r.dist % 150) / 150 : r.dist / r.route.length) + ")";
+  $("#runFill").style.transform =
+    "scaleX(" + (endless ? (r.dist % 150) / 150 : r.dist / r.route.length) + ")";
   const next = r.model.rows.find((row) => !row.passed && /[#^!v]/.test(row.pattern));
   let tip = "";
   if (r.phase === "count") tip = Math.ceil(r.count);
@@ -654,11 +734,20 @@ function updateRace(dt) {
   while (dt > 0 && r.dist < r.route.length && !lost()) {
     const next = r.model.rows[r.cursor];
     const stop = next?.d ?? (r.section + 1) * sectorLength;
-    r.speed = runningSpeed(r.route, r.dist);
+    r.speed = runningSpeed(r.route, r.dist) * (dash.left ? 1.52 : 1);
     const step = Math.min(dt, 1 / 120, (stop - r.dist) / r.speed);
     dt -= step;
     r.time += step;
-    if (r.dist >= r.underGate) point.x += clamp(laneWidth * r.target - point.x, -step * 15, step * 15);
+    dashTick(step);
+    if (r.dist >= r.underGate) {
+      const rate = dash.impact > 0.23 ? 2 : 15;
+      point.x = clamp(
+        point.x + clamp(laneWidth * r.target - point.x, -step * rate, step * rate) + dash.pushX * step,
+        -laneWidth - 0.38,
+        laneWidth + 0.38,
+      );
+    }
+    dash.pushX *= Math.exp(-9 * step);
     r.dist += step * r.speed;
     point.z = startZ - (r.dist - r.section * sectorLength);
     for (const k of ["slide", "spin", "magnet", "double", "priority", "flash", "grace"])
@@ -968,7 +1057,12 @@ function buildTrack() {
         for (const s of [-1, 1]) {
           const u = x + s * 0.42;
           for (const y of [-1, 1])
-            bar(new V(u - dir * 0.29, 1.34 + y * 0.55, 0.398), new V(u + dir * 0.29, 1.34, 0.398), 0.174, ice);
+            bar(
+              new V(u - dir * 0.29, 1.34 + y * 0.55, 0.398),
+              new V(u + dir * 0.29, 1.34, 0.398),
+              0.174,
+              ice,
+            );
           box(x + s * 1.27, 0.22, 0, 0.42, 0.35, 1, navy);
         }
       } else {
@@ -1084,7 +1178,8 @@ function animateTrack(r, dt) {
       star.position.x = ring.position.x = x + (point.x - x) * pull;
       star.visible = ring.visible = !row.passed;
       star.rotation.y = 0.72 * Math.sin(4 * clock + row.d);
-      star.position.y = ring.position.y = y + (1 + jumpState.y - y) * pull + 0.11 * Math.sin(3 * clock + row.d);
+      star.position.y = ring.position.y =
+        y + (1 + jumpState.y - y) * pull + 0.11 * Math.sin(3 * clock + row.d);
     }
   }
   const { spark, fx, wings, shield, impact, chips } = r.model;

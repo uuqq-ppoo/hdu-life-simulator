@@ -926,7 +926,7 @@ geo.distant = new T.SphereGeometry(0.5, 8, 6);
 geo.shell = new T.SphereGeometry(0.5, 16, 12);
 const vertices = geo.shell.attributes.position;
 for (let i = 0; i < vertices.count; i++) {
-  const taper = 1 - 0.292 * vertices.getY(i);
+  const taper = 1 - 0.052 * vertices.getY(i);
   vertices.setX(i, vertices.getX(i) * taper);
   vertices.setZ(i, vertices.getZ(i) * taper);
 }
@@ -976,6 +976,7 @@ function student(i) {
     return m;
   }
   const oval = (...args) => part(args[0], "ball", ...args.slice(1));
+  upper.scale.set(1.12, 0.92, 1.23);
   const shadow = part(g, "shadow", "#fff", 0, 0.074, 0, 1.62, 0.8, 1.26);
   part(face, "shell", shell, 0, 0, 0, 1.178, 1.436, 1.072);
   oval(face, skin, 0, 0.079, 0.331, 1.022, 0.706, 0.486);

@@ -39,7 +39,17 @@ const wardrobe = (() => {
       "#252338",
       "#fff9f6",
     ],
-    accent: ["#ffba49", "#2373f1", "#ef563f", "#26ab9e", "#e498c1", "#755dd2", "#fffae9", "#272d45", "#fff7f0"],
+    accent: [
+      "#ffba49",
+      "#2373f1",
+      "#ef563f",
+      "#26ab9e",
+      "#e498c1",
+      "#755dd2",
+      "#fffae9",
+      "#272d45",
+      "#fff7f0",
+    ],
     shoes: ["#2656cb", "#0f8c76", "#e44040", "#ee87a6", "#7255ca", "#ffb020", "#fff8ed", "#20283e"],
   };
   swatches.bagColor = swatches.accent;
@@ -241,9 +251,12 @@ const wardrobe = (() => {
         if (shading === -1) {
           const blush = Math.exp(-(((Math.abs(x) - 0.302) / 0.104) ** 2 + ((y - 0.009) / 0.067) ** 2));
           light *=
-            1 - 0.21 * smooth(clamp((y - 0.246) / 0.16, 0, 1)) - 0.11 * smooth(clamp((-y - 0.13) / 0.08, 0, 1));
+            1 -
+            0.21 * smooth(clamp((y - 0.246) / 0.16, 0, 1)) -
+            0.11 * smooth(clamp((-y - 0.13) / 0.08, 0, 1));
           if (parent === face)
-            light *= 1 - 0.23 * smooth(clamp((Math.hypot(x / 0.491, (y - 0.093) / 0.322) - 0.85) / 0.15, 0, 1));
+            light *=
+              1 - 0.23 * smooth(clamp((Math.hypot(x / 0.491, (y - 0.093) / 0.322) - 0.85) / 0.15, 0, 1));
           c.push(
             shade.r * light + 0.04 * blush,
             shade.g * light * (1 - blush * 0.44),
@@ -319,7 +332,7 @@ const wardrobe = (() => {
       fluffy = look.top === 3;
     function radius(y) {
       const t = y / 0.718;
-      return 0.589 * Math.sqrt(Math.max(0, 1 - t * t)) * (1 - 0.146 * t);
+      return 0.589 * Math.sqrt(Math.max(0, 1 - t * t)) * (1 - 0.026 * t);
     }
     function surface(x, y) {
       return 0.91 * Math.sqrt(Math.max(0, radius(y) ** 2 - x * x));
@@ -353,7 +366,8 @@ const wardrobe = (() => {
       oval(parent, gold, x, y, z + 0.19 * size, 0.66 * size, 0.66 * size, 0.29 * size);
     }
     function letter(parent, x, y, z, size, color) {
-      for (const s of sides) rounded(parent, color, x + s * 0.31 * size, y, z, 0.235 * size, size, 0.15 * size);
+      for (const s of sides)
+        rounded(parent, color, x + s * 0.31 * size, y, z, 0.235 * size, size, 0.15 * size);
       rounded(parent, color, x, y, z, 0.72 * size, 0.22 * size, 0.14 * size);
     }
     function bow(parent, x, y, z, size, rot = 0) {
@@ -705,8 +719,10 @@ const wardrobe = (() => {
     // Layered hems and soft collars wrap the lower third of the shell.
     shading = fluffy ? 3 : 2;
     belt(face, pants, [
-      [-0.718, 0],
+      [-0.73, 0],
+      [-0.716, 0.078],
       [-0.69, 0.023],
+      [-0.66, 0.029],
       [-0.62, 0.033],
       [-0.5, 0.037],
       [-0.421, 0.033],
@@ -1005,6 +1021,7 @@ const wardrobe = (() => {
       upper,
       face,
       tail,
+      cap,
       eyes,
       legs,
       arms,
@@ -1021,7 +1038,10 @@ const wardrobe = (() => {
     a.g.removeFromParent();
 
     a.g.traverse((o) => {
-      if (o.isMesh && o !== a.shadow) o.geometry.dispose();
+      if (o.isMesh && o !== a.shadow) {
+        o.geometry.dispose();
+        if (o.parent === a.streaks || o.parent === a.sparks) o.material.dispose();
+      }
     });
   }
   function equip() {
@@ -1044,6 +1064,7 @@ const wardrobe = (() => {
   // Pose the single soft shell after applying the common walk, jump and slide.
   function drape(a, resting = false) {
     const { upper, face, legs, pelvis, arms } = a;
+    pelvis.rotation.x = 0;
     const landing = a === player ? Math.sin((PI * jumpState.landing) / 0.19) : 0;
     const flight = Math.min(1, Math.max(0, 0.074 - a.shadow.position.y));
     const slide = smooth(clamp((0.69 - pelvis.position.y) / 0.34, 0, 1));
@@ -1053,7 +1074,12 @@ const wardrobe = (() => {
     upper.rotation.x = upper.rotation.x * 0.56 - 0.08 * slide;
     upper.rotation.z += roll;
     const stretch = (0.05 * flight - 0.123 * landing - 0.041 * Math.abs(stride)) * (1 - slide);
-    upper.scale.set(1 + 0.047 * slide - stretch * 0.49, 1 - 0.41 * slide + stretch, 1 - stretch * 0.38);
+    // Equal shell radii on all axes, including the side view. Keep limbs outside the scaling joint.
+    upper.scale.set(
+      1.12 + 0.025 * slide - stretch * 0.49,
+      0.92 - 0.36 * slide + stretch,
+      1.23 - stretch * 0.38,
+    );
     upper.position.y = 0.19 * stretch + 0.009 * Math.sin(clock * 2.1 + a.n) * (1 - Math.abs(stride));
     for (const { s, wing } of a.wings) {
       wing.rotation.z =
@@ -1101,6 +1127,84 @@ const wardrobe = (() => {
     // Plant the support shoe on each step without cancelling jump height.
     const correction = (0.044 - minFoot) / a.g.scale.y;
     pelvis.position.y += Math.max(correction, -0.075 * (1 - slide));
+  }
+  // The spinning joint carries the outfit. Streaks and sparks stay aligned with travel.
+  function roll(a, seconds, impact) {
+    if (a.streaks) a.streaks.visible = false;
+    if (a.sparks) a.sparks.visible = false;
+    if (!seconds && !impact && !a.rolling) return;
+    a.rolling = !!seconds;
+    const phase = 1 - seconds / dashDuration;
+    const tuck = smooth(clamp(Math.min(seconds, dashDuration - seconds) / 0.105, 0, 1));
+    for (const { hip } of a.legs) hip.scale.setScalar(1 - tuck * 0.84);
+    for (const { shoulder } of a.arms) shoulder.scale.setScalar(1 - tuck * 0.76);
+    a.tail.position.y += tuck * ((a.cap ? 0.603 : 0.59) - a.tail.position.y);
+    a.tail.rotation.x *= 1 - tuck;
+    a.tail.scale.y = 1 - tuck * (a.cap ? 0.04 : 0.53);
+    a.pack.position.z = -0.48 + tuck * 0.17;
+    a.pack.scale.setScalar(1 - tuck * 0.48);
+    if (seconds) {
+      a.pelvis.rotation.x = phase * tau * 4;
+      a.pelvis.position.y += (0.793 - a.pelvis.position.y) * tuck;
+      a.upper.rotation.set(0, 0, 0);
+      a.face.rotation.set(0, 0, 0);
+      a.upper.scale.set(1.12, 0.92, 1.23);
+      if (!a.streaks) {
+        a.streaks = new T.Group();
+        a.g.add(a.streaks);
+        for (let i = 0; i < 9; i++) {
+          const arc = new T.Mesh(
+            new T.TorusGeometry(0.793, i % 2 ? 0.012 : 0.021, 5, 23, 1.58),
+            new T.MeshBasicMaterial({
+              color: i % 2 ? 0xffea89 : 0x9bfbff,
+              transparent: true,
+              opacity: 0.86,
+              depthWrite: false,
+            }),
+          );
+          arc.position.y = 0.82;
+          arc.rotation.order = "YXZ";
+          a.streaks.add(arc);
+        }
+      }
+      a.streaks.visible = true;
+      a.streaks.children.forEach((arc, i) => {
+        if (i < 3) {
+          arc.rotation.set(0, PI / 2 + (i - 1) * 0.49, -phase * 22 + i * 2.1);
+          arc.scale.setScalar(tuck);
+        } else {
+          const q = (phase * 4 + (i - 3) / 6) % 1;
+          arc.rotation.set(0, 0, 3.95 + (i % 2 ? -1 : 1) * 1.82 + q * 0.38);
+          arc.position.z = -q * 2.2;
+          arc.scale.setScalar((0.9 + q * 0.38) * tuck);
+          arc.material.opacity = (1 - q) * 0.87;
+        }
+      });
+    }
+    if (impact) {
+      const p = 1 - impact / 0.42;
+      a.upper.rotation.z += Math.sin(p * tau) * 0.38 * (1 - p);
+      if (!a.sparks) {
+        a.sparks = new T.Group();
+        a.g.add(a.sparks);
+        for (let i = 0; i < 10; i++) {
+          a.sparks.add(
+            new T.Mesh(
+              new T.OctahedronGeometry(1),
+              new T.MeshBasicMaterial({ color: i % 2 ? 0xffba22 : 0xfffaad }),
+            ),
+          );
+        }
+      }
+      a.sparks.visible = true;
+      a.sparks.children.forEach((spark, i) => {
+        const b = (tau * i) / 10;
+        const d = 0.63 + 0.84 * p;
+        spark.position.set(Math.sin(b) * d, 1.07 + Math.cos(b) * 0.83 * d + 0.39 * Math.sin(p * PI), -0.4);
+        spark.scale.set(0.1 * (1 - p), 0.28 * (1 - p), 0.1 * (1 - p));
+        spark.rotation.z = -b;
+      });
+    }
   }
   let tab = 0,
     angle = 0,
@@ -1214,7 +1318,9 @@ const wardrobe = (() => {
   function controls() {
     const box = $("#closetChoices");
     box.innerHTML = "";
-    document.querySelectorAll("#closetTabs button").forEach((b, i) => b.setAttribute("aria-pressed", i === tab));
+    document
+      .querySelectorAll("#closetTabs button")
+      .forEach((b, i) => b.setAttribute("aria-pressed", i === tab));
     if (tab === 0) {
       const grid = document.createElement("div");
       grid.className = "outfits";
@@ -1342,7 +1448,8 @@ const wardrobe = (() => {
       changed();
     };
     $("#shuffle").onclick = () => {
-      for (const k of Object.keys(names)) draft[k] = Math.floor(Math.random() * (swatches[k] || cuts[k]).length);
+      for (const k of Object.keys(names))
+        draft[k] = Math.floor(Math.random() * (swatches[k] || cuts[k]).length);
       turn = -0.25;
       changed();
     };
@@ -1410,7 +1517,8 @@ const wardrobe = (() => {
       Array.isArray(values) &&
       values.length === fields.length &&
       fields.every(
-        (k, i) => Number.isInteger(values[i]) && values[i] >= 0 && values[i] < (cuts[k] || swatches[k]).length,
+        (k, i) =>
+          Number.isInteger(values[i]) && values[i] >= 0 && values[i] < (cuts[k] || swatches[k]).length,
       ),
     friend: (values) => avatar(Object.fromEntries(fields.map((k, i) => [k, values[i]]))),
     dispose,
@@ -1418,6 +1526,7 @@ const wardrobe = (() => {
     equip,
     draw,
     drape,
+    roll,
     nearby,
     studentPalette,
     get active() {

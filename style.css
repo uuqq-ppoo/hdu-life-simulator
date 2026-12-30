@@ -2276,3 +2276,86 @@ dialog:has(.runMenu) {
 #fitting.detail #stage {
   inset: 0;
 }
+
+/* One thumb control in both the campus and the running track. */
+#roll {
+  --charge: 360deg;
+  position: absolute;
+  right: 94px;
+  bottom: 64px;
+  width: 72px;
+  height: 72px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: conic-gradient(#ffeb89 var(--charge), #264263aa 0);
+  box-shadow: 0 4px 16px #11365452;
+  color: white;
+  touch-action: none;
+  z-index: 3;
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+#roll::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  z-index: -1;
+  border-radius: 50%;
+  background: linear-gradient(#ff972f, #e4520c);
+  box-shadow:
+    inset 0 2px 2px #fff6,
+    inset 0 -3px 3px #97280040;
+}
+#roll kbd {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  background: #153767;
+  color: white;
+  border: 1px solid;
+  border-radius: 7px;
+}
+#roll.rolling {
+  font-size: 13px;
+}
+#roll.rolling::before {
+  background: #008bbd;
+}
+#roll:disabled {
+  opacity: 1;
+  cursor: default;
+}
+#roll.recharging::before,
+#roll:disabled:not(.rolling)::before {
+  background: #1e3c68;
+}
+@media (pointer: coarse), (max-width: 730px) {
+  #roll {
+    right: 82px;
+    bottom: 193px;
+    width: 62px;
+    height: 62px;
+    font-size: 15px;
+  }
+  #roll kbd {
+    display: none;
+  }
+  body.racing #roll {
+    bottom: calc(6vh + 71px);
+    right: 5vw;
+  }
+}
+@media (max-height: 560px) {
+  #roll {
+    bottom: 90px;
+    right: 76px;
+    width: 57px;
+    height: 57px;
+    font-size: 14px;
+  }
+  body.racing #roll {
+    right: 4vw;
+    bottom: 80px;
+  }
+}

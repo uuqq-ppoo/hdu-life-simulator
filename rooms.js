@@ -5,9 +5,10 @@ const rooms = (() => {
   const max = 24,
     alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
   function token(size = 8) {
-    return Array.from(crypto.getRandomValues(new Uint8Array(size)), (v) => alphabet[v % alphabet.length]).join(
-      "",
-    );
+    return Array.from(
+      crypto.getRandomValues(new Uint8Array(size)),
+      (v) => alphabet[v % alphabet.length],
+    ).join("");
   }
   const lan = document.querySelector('meta[name="campus-room"]')?.content;
   const teacher = document.querySelector('meta[name="campus-owner"]')?.content;
@@ -40,7 +41,7 @@ const rooms = (() => {
   };
   const roster = () => session?.people || [];
   const local = () => roster().find((p) => p.id === session.id);
-  const invite = () => (lan || publicPage + "?v=15") + "#room=" + session.code;
+  const invite = () => (lan || publicPage + "?v=16") + "#room=" + session.code;
 
   function show(message = "", code = pageCode()) {
     if (!ready || race.active) return;
@@ -94,6 +95,11 @@ const rooms = (() => {
       joined: false,
       id: owner ? 0 : null,
       serial: 0,
+      sequence: 0,
+      lastImpulse: 0,
+      previous: new Map(),
+      lock: new Map(),
+      impulses: new Map(),
       people: [],
       links: new Map(),
       avatars: new Map(),
@@ -110,7 +116,7 @@ const rooms = (() => {
     );
     $("#cancelRoom").onclick = () => disconnect();
     panel.querySelector(".panelHead button").onclick = () => disconnect();
-    s.timer = setInterval(() => tick(s), 100);
+    s.timer = setInterval(() => tick(s), 65);
     if (lan) classroom(s);
     else internet(s);
   }
@@ -142,8 +148,8 @@ const rooms = (() => {
     if (session !== s) return;
     if (!window.Peer || !window.RTCPeerConnection)
       return disconnect("当前浏览器不支持联机，请用系统浏览器、Chrome 或 Safari 打开。");
-    const hostId = "hdu15-" + s.code;
-    const peer = (s.peer = new Peer(s.owner ? hostId : "hdu15-g-" + token(18), { secure: true, debug: 0 }));
+    const hostId = "hdu16-" + s.code;
+    const peer = (s.peer = new Peer(s.owner ? hostId : "hdu16-g-" + token(18), { secure: true, debug: 0 }));
     const alive = () => session === s && s.peer === peer;
     let failed = false;
     const retry = () => {
@@ -316,11 +322,16 @@ const rooms = (() => {
       racing() ? q(race.slide) : 0,
       racing() ? q(race.spin) : 0,
       racing() && race.flight ? 1 : 0,
+      race.active && !race.match ? 0 : q(dash.left),
+      racing() ? q(race.dist) : -1,
+      q(dash.impact),
+      +(panel.open || (race.active && (!race.match || race.phase !== "run" || race.dist < race.underGate))),
+      racing() ? q(race.time) : 0,
     ];
     return { state, look: wardrobe.outfit() };
   }
   function validPose(o) {
-    if (!Array.isArray(o?.state) || o.state.length !== 12 || !o.state.every(Number.isFinite)) return false;
+    if (!Array.isArray(o?.state) || o.state.length !== 17 || !o.state.every(Number.isFinite)) return false;
     const [x, z, h, j, w, r, a, stars, hits] = o.state;
     return (
       Math.abs(x) <= 160 &&
@@ -333,6 +344,14 @@ const rooms = (() => {
       o.state[10] >= 0 &&
       o.state[10] <= 1 &&
       [0, 1].includes(o.state[11]) &&
+      o.state[12] >= 0 &&
+      o.state[12] <= dashDuration &&
+      (o.state[13] === -1 || (o.state[13] >= 0 && o.state[13] <= 1200)) &&
+      o.state[14] >= 0 &&
+      o.state[14] <= 0.42 &&
+      [0, 1].includes(o.state[15]) &&
+      o.state[16] >= 0 &&
+      o.state[16] < 130 &&
       w >= 0 &&
       w <= 1 &&
       [0, 1].includes(r) &&
@@ -374,6 +393,8 @@ const rooms = (() => {
     s.links.delete(c);
     if (!u) return;
     s.people = s.people.filter((p) => p !== u);
+    s.lock.delete(u.id);
+    s.impulses.delete(u.id);
     record(s, u.id, { key: s.match?.key, quit: true });
     toast(u.name + " 离开了房间");
   }
@@ -428,7 +449,93 @@ const rooms = (() => {
       if (!m.over && m.runners.some((u) => u.id === s.id)) begin(s);
     }
     if (m?.over) s.result = null;
+    applyImpulse(s, p.impulse);
     updatePanel();
+  }
+  // Align samples to the race clock so a delayed packet does not look like an overtake.
+  function trackDistance(p, course, elapsed) {
+    const dt = clamp(elapsed - p[16], -0.12, 0.26);
+    const boost = Math.min(Math.max(0, dt), p[12]);
+    return Math.min(course.length, p[13] + runningSpeed(course, p[13]) * (dt + boost * 0.52));
+  }
+  // The host sweeps relative positions between packets. A short contact lock on
+  // both participants prevents the same overlap from firing on successive ticks.
+  function contacts(s) {
+    const time = now();
+    const bodies = [];
+    for (const u of s.people) {
+      const p = u.state;
+      const track = p[13] >= 0;
+      if (p[6] || p[15] || p[11] || p[14] || time < (s.lock.get(u.id) || 0)) continue;
+      if (track && (!s.match || s.match.over || !s.match.runners.some((r) => r.id === u.id && !r.result)))
+        continue;
+      const elapsed = track ? (time - s.match.start) / 1000 : 0;
+      if (track && Math.abs(elapsed - p[16]) > 0.45) continue;
+      const z = track ? -trackDistance(p, courses[s.match.course], elapsed) : p[1];
+      const body = { u, x: p[0], z, y: p[3], track, rolling: p[12] > 0 };
+      const prev = s.previous.get(u.id);
+      // Reject teleports, transitions between modes and stale positions.
+      if (prev && prev.track === track && Math.hypot(prev.x - body.x, prev.z - body.z) < 5) body.prev = prev;
+      bodies.push(body);
+    }
+    s.previous.clear();
+    const hit = (a, x, z, force) => {
+      s.lock.set(a.u.id, time + 760);
+      const event = { seq: ++s.sequence, x, z, force, round: a.track ? s.match.key : "" };
+      s.impulses.set(a.u.id, { event, expires: time + 550 });
+      if (a.u.id === 0) bumpPlayer(x, z, force);
+    };
+    for (let i = 0; i < bodies.length; i++) {
+      const a = bodies[i];
+      if (!a.prev || s.lock.get(a.u.id) > time) continue;
+      for (const b of bodies.slice(i + 1)) {
+        if (!b.prev || a.track !== b.track || s.lock.get(b.u.id) > time) continue;
+        const dx = a.prev.x - b.prev.x,
+          dz = a.prev.z - b.prev.z;
+        const vx = a.x - b.x - dx,
+          vz = a.z - b.z - dz;
+        const speed2 = vx * vx + vz * vz;
+        const closing = -(dx * vx + dz * vz);
+        const power = a.rolling || b.rolling;
+        if (a.track && !power && Math.abs(vx) < 0.02) continue;
+        // A shared starting lane or two idle classmates should not set each other off.
+        if (speed2 < 0.001 || closing <= 0) {
+          if (!power || Math.hypot(dx, dz) > (a.track ? 0.65 : 0.45)) continue;
+        }
+        const t = clamp(closing / (speed2 || 1), 0, 1);
+        const height = (a.y - b.y) * t + (a.prev.y - b.prev.y) * (1 - t);
+        if (Math.hypot(dx + t * vx, dz + t * vz, height) > 1.58) continue;
+        const d = Math.hypot(dx, dz);
+        let nx = d > 0.02 ? dx / d : -1,
+          nz = d > 0.02 ? dz / d : 0;
+        // On a narrow track, turn a rear impact into a sideways nudge.
+        if (a.track) {
+          nx = Math.abs(nx) < 0.2 ? -1 : Math.sign(nx);
+          nz = 0;
+        }
+        const strength = (self, other) => (other.rolling ? (self.rolling ? 14 : 17) : self.rolling ? 8 : 5);
+        hit(a, nx, nz, strength(a, b));
+        hit(b, -nx, -nz, strength(b, a));
+        break;
+      }
+    }
+    for (const { u, x, z, y, track } of bodies) s.previous.set(u.id, { x, z, y, track });
+    for (const [id, item] of s.impulses) if (time >= item.expires) s.impulses.delete(id);
+  }
+  // The classroom relay can deliver a snapshot more than once. Consume each impulse once.
+  function applyImpulse(s, event) {
+    if (
+      !event ||
+      !Number.isSafeInteger(event.seq) ||
+      event.seq <= s.lastImpulse ||
+      ![event.x, event.z, event.force].every(Number.isFinite) ||
+      Math.hypot(event.x, event.z) > 1.001 ||
+      event.force < 0 ||
+      event.force > 17
+    )
+      return;
+    s.lastImpulse = event.seq;
+    if (event.round === (racing() ? race.match : "")) bumpPlayer(event.x, event.z, event.force);
   }
   function tick(s) {
     if (session !== s) return;
@@ -463,12 +570,14 @@ const rooms = (() => {
         for (const u of m.runners) u.result ??= { quit: true };
       m.over = m.runners.every((u) => u.result);
     }
+    contacts(s);
     for (const [c, item] of s.links)
       if (item.person)
         send(c, {
           ts: now(),
           echo: item.t,
           id: item.person.id,
+          impulse: s.impulses.get(item.person.id)?.event,
           people: s.people,
           course: s.course,
           match: s.match,
@@ -684,6 +793,9 @@ const rooms = (() => {
   function begin(s) {
     if (panel.open) panel.close();
     const m = s.match;
+    s.lock.clear();
+    s.impulses.clear();
+    s.previous.clear();
     startRace(m.course, m.key);
     race.launch = m.start - s.offset;
     race.count = Math.max(0, (race.launch - now()) / 1000);
@@ -702,20 +814,23 @@ const rooms = (() => {
       u.result = { quit: true };
       return;
     }
-    const { stars, hits } = r,
+    const { stars, hits, time } = r,
       limit = (courses[m.course].length / sectorLength) * 34;
     if (
-      now() < m.start + duration(m.course) * 1000 - 650 ||
+      !Number.isFinite(time) ||
+      time < duration(m.course) / 1.52 ||
+      time > duration(m.course) + 0.2 ||
+      now() < m.start + time * 1000 - 650 ||
       ![stars, hits].every((n) => Number.isInteger(n) && n >= 0) ||
       stars / 2 + hits > limit
     )
       return;
-    u.result = { stars, hits, score: +(duration(m.course) + hits * 2 - stars * 0.2).toFixed(2) };
+    u.result = { stars, hits, time, score: +(time + hits * 2 - stars * 0.2).toFixed(2) };
   }
   function finish(quit = false) {
     const s = session;
     if (!s || !race.match) return;
-    const result = { quit, key: race.match, hits: race.hits, stars: race.stars };
+    const result = { quit, key: race.match, time: race.time, hits: race.hits, stars: race.stars };
     if (s.owner) record(s, 0, result);
     else s.result = result;
     tick(s);
@@ -783,13 +898,7 @@ const rooms = (() => {
       row.append(element("b", r?.quit ? "未完赛" : r ? r.score.toFixed(2) + " 秒" : "等待中"));
       list.append(row);
     });
-    board.append(
-      list,
-      element(
-        "small",
-        "统一赛道用时 " + duration(m.course).toFixed(2) + " 秒，每颗星减 0.2 秒，每次碰撞加 2 秒。",
-      ),
-    );
+    board.append(list, element("small", "按实际用时计分，每颗星减 0.2 秒，撞障碍加 2 秒。撞同学不罚时。"));
   }
   function liveRank() {
     const s = session,
@@ -799,7 +908,15 @@ const rooms = (() => {
     for (const u of m.runners) {
       if (u.id === s.id || u.result?.quit) continue;
       const p = s.people.find((p) => p.id === u.id);
-      if (p && 10 * p.state[8] - p.state[7] < race.hits * 10 - race.stars) ahead++;
+      if (
+        p &&
+        (u.result ||
+          (race.dist - p.state[13]) / race.speed +
+            (p.state[8] - race.hits) * 2 -
+            (p.state[7] - race.stars) * 0.2 <
+            -0.08)
+      )
+        ahead++;
     }
     $("#runName").textContent = "第 " + (ahead + 1) + " / " + m.runners.length + " 名";
   }
@@ -817,14 +934,15 @@ const rooms = (() => {
         s.avatars.delete(id);
       }
     const board = roster().filter((u) => u.id !== s.id);
-    const dist = (u) => Math.hypot(u.state[0] - point.x, u.state[1] - point.z);
-    board.sort((a, b) => (racing() ? a.id - b.id : dist(a) - dist(b)));
+    const dist = (u) =>
+      Math.hypot(u.state[0] - point.x, racing() ? u.state[13] - race.dist : u.state[1] - point.z);
+    board.sort((a, b) => dist(a) - dist(b));
     let visible = 0,
       built = false;
     const nearLimit = innerWidth < 740 ? 4 : 7;
     const spacing = 1.69;
     const taken = [],
-      occupied = [{ x: point.x, z: point.z }];
+      occupied = [{ x: point.x, z: point.z, j: jumpState.y, id: s.id }];
     for (const p of board) {
       let [x, z, h, j, w, run, flying] = p.state;
       let a = s.avatars.get(p.id);
@@ -843,42 +961,34 @@ const rooms = (() => {
       if (hidden) continue;
       if (racing()) {
         if (z < startZ - courses[m.course].length - 1 || z > startZ + 1 || Math.abs(x) > 5) continue;
-        // Keep racers on the same cross-section of track. Advancing a teammate
-        // visually would put them inside gates before the matching jump arrives.
-        z = point.z;
+        if (p.state[13] < 0 || Math.floor(p.state[13] / sectorLength) !== race.section) continue;
+        z = point.z + race.dist - trackDistance(p.state, race.route, race.time);
       }
-      const lerp = Math.hypot(a.x - x, a.z - z) > 8 ? 1 : 1 - Math.exp(-dt * 17);
+      const lerp = Math.hypot(a.x - x, a.z - z) > 8 ? 1 : 1 - Math.exp(-dt * 24);
       a.x += (x - a.x) * lerp;
-      a.z += (z - a.z) * lerp;
+      a.z = racing() ? z : a.z + (z - a.z) * lerp;
       a.j += (j - a.j) * lerp;
-      if (racing()) a.z = z;
       a.h += shortest(h - a.h) * lerp;
       let pxWorld = a.x,
         pzWorld = a.z;
-      const fits = (x, z) =>
-        occupied.every((p) => Math.hypot(x - p.x, z - p.z) >= spacing) &&
-        (racing() ? Math.abs(x) <= 4.24 : !blocked(x, z));
-      if (!fits(pxWorld, pzWorld)) {
-        const lane = Math.round(a.x / laneWidth) * laneWidth;
-        const options = racing()
-          ? [
-              [lane + spacing, z],
-              [lane - spacing, z],
-              [lane, z],
-              [lane - laneWidth, z],
-              [lane + laneWidth, z],
-            ]
-          : [
-              [a.x + spacing, a.z],
-              [a.x - spacing, a.z],
-              [a.x, a.z + spacing],
-              [a.x, a.z - spacing],
-            ];
-        const spot = options.find(([x, z]) => fits(x, z));
-        if (!spot) continue;
-        [pxWorld, pzWorld] = spot;
+      // Avoid stacking faces during interpolation. Preserve the actual contact
+      // direction and let a jump pass directly over another player.
+      for (const other of occupied) {
+        const dx = pxWorld - other.x,
+          dz = pzWorld - other.z;
+        const gap = Math.hypot(dx, dz),
+          dy = a.j - other.j;
+        if (Math.hypot(gap, dy) >= spacing) continue;
+        const len = Math.sqrt(spacing * spacing - dy * dy);
+        const side = p.id > other.id ? 1 : -1;
+        const offset = gap > 0.05 && !(racing() && Math.abs(dx) < 0.25 && gap < 0.75);
+        const tx = other.x + len * (offset ? dx / gap : side);
+        const tz = other.z + len * (offset ? dz / gap : 0);
+        if (racing()) pxWorld = clamp(tx, -4.13, 4.13);
+        else if (!blocked(tx, tz)) pxWorld = tx;
+        if (racing() || !blocked(tx, tz)) pzWorld = tz;
       }
-      occupied.push({ x: pxWorld, z: pzWorld });
+      occupied.push({ x: pxWorld, z: pzWorld, j: a.j, id: p.id });
       const v = new V(pxWorld, 2.42 + a.j, pzWorld).add(raceOrigin()).project(camera);
       const px = ((v.x + 1) * innerWidth) / 2,
         py = ((1 - v.y) * innerHeight) / 2;
@@ -907,7 +1017,7 @@ const rooms = (() => {
         // Remote animation samples arrive later than local contacts. Hide only
         // the overlapping obstacle on this client while a runner clears it.
         for (const row of race.model.rows) {
-          if (!row.passed || Math.abs(row.center - race.dist) > 1.55) continue;
+          if (!row.passed || Math.abs(row.center - p.state[13]) > 1.55) continue;
           for (const part of row.parts) {
             const d = Math.abs(pxWorld - part.userData.lane);
             if (
@@ -933,7 +1043,8 @@ const rooms = (() => {
         actor.g.position.add(raceOrigin());
         runPose(actor, p.state[9], p.state[10], p.state[11]);
       }
-      wardrobe.drape(actor, !racing() && w < 0.09 && !a.j);
+      wardrobe.drape(actor, !racing() && w < 0.09 && !a.j && !p.state[12]);
+      wardrobe.roll(actor, p.state[12], p.state[14]);
     }
   }
   function map(ctx) {
