@@ -2469,3 +2469,54 @@ dialog:has(.runMenu) {
     bottom: 250px;
   }
 }
+
+#gait {
+  position: absolute;
+  bottom: 195px;
+  left: 26px;
+  display: flex;
+  padding: 4px;
+  border-radius: 26px;
+  touch-action: manipulation;
+}
+#gait button {
+  width: 87px;
+  height: 36px;
+  border-radius: 21px;
+  font-size: 14px;
+  gap: 5px;
+}
+#gait .ico {
+  width: 18px;
+  height: 18px;
+}
+#gait [aria-pressed="true"] {
+  background: #2168ef;
+  color: white;
+  box-shadow: 0 2px 7px #2954a640;
+}
+body.racing #gait {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 730px) {
+  #gait {
+    bottom: 225px;
+    left: 12px;
+  }
+  #gait button {
+    width: 68px;
+    height: 36px;
+    font-size: 13px;
+    gap: 3px;
+  }
+  #gait .ico {
+    width: 16px;
+    height: 16px;
+  }
+}
+@media (max-height: 560px) {
+  #gait {
+    left: 12px;
+    bottom: 116px;
+  }
+}

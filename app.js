@@ -72,7 +72,7 @@ function modal(title, html) {
 const intro = () =>
   modal(
     "漫游指南",
-    "<h3>在校园里走走</h3><p>拖动画面转动视角，点地面向前走。电脑用 WASD 或方向键移动，按住 Shift 跑，空格跳。手机把摇杆推到底就能跑，点右下角跳跃。按 J 或点「飞扑」向前扑出，跳起后也能接飞扑。按 F 或点「滚动」冲刺，方向键或摇杆可以转弯。滚动持续 3 秒，再按一次可刹车。每 4 秒可发动一次。撞墙会反弹，和同学对撞会一起弹飞。</p><h3>换装</h3><p>按 C 或点左上角「换装」，选套装或自由搭配。拖动人物转身，保存后漫游和跑酷都会穿上新搭配。</p><h3>校园跑酷</h3><p>按 P 选赛道，A / D 换道，空格跳栏。按 R 重跑，Esc 暂停。</p><h3>换个角度</h3><p>点底部按钮或按 V 切换第一、第三人称。第三人称可以绕着自己看，用滚轮或双指调整距离。按 Q、E 左右转，按 L 用鼠标自由环顾，Esc 释放鼠标。点“俯瞰”升到空中。点击地标可以直达，点指南针朝北，小房子带你回南门。</p><h3>扫码联机</h3><p>点「联机」建房，让同学扫码加入。点同学旁的「集合」到他身边。漫游时靠近同学按 G 举起，转动镜头瞄准，再按 G 扔出。被举起时按空格或点「挣脱」。参赛同学点「准备参赛」，房主选好赛道后点「一起开跑」。联机时不能暂停。</p><h3>分享给同学</h3><p>点击左上方的校区名显示二维码。拍照会保存一张不带按钮的风景图。</p><small>本作品为杭电回访母校活动创作。校园经艺术化建模，建筑比例与道路位置有所调整，仅供游览。</small>",
+    "<h3>在校园里走走</h3><p>拖动画面转动视角，点地面向前走。电脑用 WASD 或方向键移动，按 R 切换走路和跑步，也可以按住 Shift 临时跑。手机用左下角摇杆，轻推慢走。点「走路」或「跑步」切换，重新打开会记住上次的选择。按空格或点「跳」，向前移动就能跳过南门栏桩。按 J 或点「飞扑」向前扑出，跳起后也能接飞扑。按 F 或点「滚动」冲刺，方向键或摇杆可以转弯。滚动持续 3 秒，再按一次可刹车。每 4 秒可发动一次。撞墙会反弹，和同学对撞会一起弹飞。</p><h3>换装</h3><p>按 C 或点左上角「换装」，选套装或自由搭配。拖动人物转身，保存后漫游和跑酷都会穿上新搭配。</p><h3>校园跑酷</h3><p>按 P 选赛道，A / D 换道，空格跳栏。按 R 重跑，Esc 暂停。</p><h3>换个角度</h3><p>点底部按钮或按 V 切换第一、第三人称。第三人称可以绕着自己看，用滚轮或双指调整距离。按 Q、E 左右转，按 L 用鼠标自由环顾，Esc 释放鼠标。点“俯瞰”升到空中。点击地标可以直达，点指南针朝北，小房子带你回南门。</p><h3>扫码联机</h3><p>点「联机」建房，让同学扫码加入。点同学旁的「集合」到他身边。漫游时靠近同学按 G 举起，转动镜头瞄准，再按 G 扔出。被举起时按空格或点「挣脱」。参赛同学点「准备参赛」，房主选好赛道后点「一起开跑」。联机时不能暂停。</p><h3>分享给同学</h3><p>点击左上方的校区名显示二维码。拍照会保存一张不带按钮的风景图。</p><small>本作品为杭电回访母校活动创作。校园经艺术化建模，建筑比例与道路位置有所调整，仅供游览。</small>",
   );
 $("#help").onclick = intro;
 $("#closetButton").onclick = wardrobe.open;
@@ -178,7 +178,8 @@ function indexCampus() {
       z1 = b.z - b.d / 2 - pad,
       x2 = b.x + b.w / 2 + pad,
       z2 = b.z + b.d / 2 + pad;
-    const cell = { x1, x2, z1, z2 };
+    // Low rails and bollards support landings. Buildings and tall walls remain solid.
+    const cell = { x1, x2, z1, z2, top: b.h <= 1.85 ? b.h : Infinity };
     for (let x = Math.floor(x1 / 8); x <= Math.floor(x2 / 8); x++)
       for (let z = Math.floor(z1 / 8); z <= Math.floor(z2 / 8); z++) {
         const key = x * 100 + z;
@@ -217,7 +218,7 @@ function updateCamera(dt) {
         ? clamp(92 - 22 * camera.aspect, 55, 70)
         : 74
       : clamp(fov + (horizontal ? 0 : 24), 28, 96)) +
-    (sprinting() && !air ? player.weight * 4 + Math.min(1, dash.left * 4) * 5 : 0);
+    (!air ? gait.blend * player.weight * 4 + Math.min(1, dash.left * 4) * 5 : 0);
   camera.rotation.set(pitch, -yaw, 0, "YXZ");
   camera.position.copy(point);
   camera.position.y += head;
@@ -244,6 +245,7 @@ function updateCamera(dt) {
     );
     backRay.set(pivot, boom);
     for (const bounds of cameraWalls) {
+      if (bounds.max.y < 1.55 && boom.y >= -0.12) continue;
       if (bounds.containsPoint(pivot)) continue;
       if (backRay.intersectBox(bounds, hit))
         range = Math.min(range, Math.max(0, hit.distanceTo(pivot) - 0.08));
@@ -358,9 +360,12 @@ function moveStudents(dt, strideX, strideZ) {
   else if (!third) heading = PI - yaw;
   player.g.position.set(point.x, 0.055 + jumpState.y, point.z);
   player.g.rotation.y = heading;
-  player.weight += ((moving ? 1 : 0) - player.weight) * (1 - Math.exp(-15 * dt));
-  const run = sprinting() ? 1 : 0;
-  player.step += Math.min(distance * 4.5, dt * (run ? 14 : 10)) * (jumpState.y > 0 ? 0.16 : 1);
+  const pace = Math.min(1, distance / Math.max(0.001, dt * 4.8));
+  player.weight += (pace - player.weight) * (1 - Math.exp(-17 * dt));
+  const run = race.active ? 1 : gait.blend;
+  player.step +=
+    Math.min(distance * (1.95 - run * 0.72), dt * (10 + 4 * run)) *
+    (jumpState.y > jumpState.floor ? 0.16 : 1);
   pose(player, player.step, player.weight, run);
   athleticPose(player);
   if (race.active) {
@@ -538,7 +543,9 @@ function setup() {
 }
 function stopMoving() {
   if (!race.active) clearDash();
+  stopStride();
   keys.clear();
+  showGait();
   goal = null;
   touch.clear();
   stick.x = stick.y = 0;
@@ -601,16 +608,21 @@ function jump(i) {
   heading = PI - (travel.angle + travel.turn);
   if (innerWidth < 730) toast(name);
 }
-function blocked(x, z) {
-  if (Math.abs(x) > 156 || z > 177 || z < -199) return true;
-  if (Math.hypot((x - 73) / 37.7, (z - 102) / 29.8) < 1) return true;
+function blocked(x, z, feet = 0) {
+  return walkHeight(x, z) > feet;
+}
+function walkHeight(x, z) {
+  if (Math.abs(x) > 156 || z > 177 || z < -199) return Infinity;
+  if (Math.hypot((x - 73) / 37.7, (z - 102) / 29.8) < 1) return Infinity;
   if (Math.abs(x - 75) < 1.85 && Math.abs(z - 8) < 53 && [-28, 9, 38, 57].every((v) => Math.abs(z - v) > 2.4))
-    return true;
-  return (
-    walkCells
-      .get(Math.floor(x / 8) * 100 + Math.floor(z / 8))
-      ?.some((b) => x > b.x1 && x < b.x2 && z > b.z1 && z < b.z2) ?? false
-  );
+    return Infinity;
+  const cells = walkCells.get(Math.floor(x / 8) * 100 + Math.floor(z / 8));
+  let height = 0;
+  if (cells)
+    for (const b of cells) {
+      if (x > b.x1 && x < b.x2 && z > b.z1 && z < b.z2) height = Math.max(height, b.top);
+    }
+  return height;
 }
 function land(x, z) {
   for (let r = 0; r < 52; r += 1)
@@ -651,6 +663,41 @@ view.onwheel = (e) => {
   e.preventDefault();
   zoom(clamp(e.deltaY / 90, -1, 1));
 };
+// Keep the selected pace separate from the temporary Shift override.
+const gait = { run: false, blend: 0, vx: 0, vz: 0 };
+try {
+  gait.run = localStorage.getItem("hdu.gait") === "run";
+} catch {}
+function showGait() {
+  const running = gait.run || keys.has("shift");
+  $("#stroll").setAttribute("aria-pressed", String(!running));
+  $("#jog").setAttribute("aria-pressed", String(running));
+}
+function selectGait(run) {
+  gait.run = run;
+  showGait();
+  try {
+    localStorage.setItem("hdu.gait", run ? "run" : "walk");
+  } catch {}
+}
+$("#stroll").onclick = () => selectGait(false);
+$("#jog").onclick = () => selectGait(true);
+showGait();
+function stopStride() {
+  gait.vx = gait.vz = gait.blend = 0;
+}
+function stride(dt, vx, vz) {
+  // Integrate the easing curve so low frame rates give the same stopping distance.
+  const braking = (!vx && !vz) || gait.vx * vx + gait.vz * vz < 0;
+  const rate = braking ? 36 : 18;
+  const mix = 1 - Math.exp(-rate * dt);
+  const ax = (vx - gait.vx) * mix,
+    az = (vz - gait.vz) * mix;
+  gait.vx += ax;
+  gait.vz += az;
+  if (braking && Math.hypot(gait.vx, gait.vz) < 0.05) gait.vx = gait.vz = 0;
+  return [vx * dt - ax / rate, vz * dt - az / rate];
+}
 const movingKeys = ["w", "a", "s", "d", "arrowleft", "arrowright", "arrowup", "arrowdown"];
 document.addEventListener("keydown", (e) => {
   if (panel.open || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -692,7 +739,11 @@ document.addEventListener("keydown", (e) => {
     keys.add(k);
     clearGoal();
   }
-  if (k === "shift") keys.add(k);
+  if (k === "shift" && !e.repeat) {
+    keys.add(k);
+    showGait();
+  }
+  if (k === "r" && !air && !e.repeat) selectGait(!gait.run);
   if (!e.repeat && k === "v") changePerspective();
   if (!e.repeat && k === "l") mouseLook();
   if (!e.repeat && k === "m") openMap();
@@ -702,7 +753,11 @@ document.addEventListener("keydown", (e) => {
     clearGoal();
   }
 });
-document.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
+document.addEventListener("keyup", (e) => {
+  const k = e.key.toLowerCase();
+  keys.delete(k);
+  if (k === "shift") showGait();
+});
 window.addEventListener("blur", stopMoving);
 const vdist = () => {
   let [a, b] = [...touch.values()];
@@ -754,9 +809,10 @@ function moveJoy(e) {
   const r = joy.getBoundingClientRect(),
     dx = e.clientX - r.x - r.width * 0.5,
     dy = e.clientY - r.y - r.height * 0.5,
-    scale = Math.max(31, Math.hypot(dx, dy));
-  stick.x = dx / scale;
-  stick.y = dy / scale;
+    distance = Math.hypot(dx, dy),
+    scale = clamp((distance - 4) / 27, 0, 1) / Math.max(1, distance);
+  stick.x = dx * scale;
+  stick.y = dy * scale;
   joy.firstElementChild.style.transform = "translate(" + stick.x * 28 + "px," + stick.y * 28 + "px)";
 }
 joy.onpointerdown = (e) => {
@@ -793,7 +849,9 @@ function motion(dt) {
     return;
   }
   if (rooms.follow(dt)) return;
+  const previousY = jumpState.y;
   if (!air) airborne(dt);
+  gait.blend += ((sprinting() ? 1 : 0) - gait.blend) * (1 - Math.exp(-12 * dt));
   const [dx, dz] = moveInput();
   let vx = Math.cos(yaw) * dx + Math.sin(yaw) * dz,
     vz = Math.sin(yaw) * dx - Math.cos(yaw) * dz;
@@ -802,27 +860,30 @@ function motion(dt) {
     vz = goal.z - point.z;
     if (Math.hypot(vx, vz) < 0.45) {
       goal = null;
-      return;
+      vx = vz = 0;
     }
   }
   const [mx, mz] = dashMotion(dt, vx, vz, speed);
   const len = Math.hypot(mx, mz);
+  let moved = false;
   if (len > 0) {
     const x = clamp(point.x + mx, -155, 155),
       z = clamp(point.z + mz, -198, 176);
-    let moved = false;
     const lastX = point.x,
       lastZ = point.z;
     const steps = air ? 1 : Math.max(1, Math.ceil(Math.hypot(x - lastX, z - lastZ) / 0.16));
     const stepX = (x - lastX) / steps,
       stepZ = (z - lastZ) / steps;
     for (let i = 0; i < steps; i++) {
-      if (air || !blocked(point.x + stepX, point.z)) point.x += stepX;
-      if (air || !blocked(point.x, point.z + stepZ)) point.z += stepZ;
+      const feet = previousY + (jumpState.y - previousY) * ((i + 1) / steps);
+      if (air || !blocked(point.x + stepX, point.z, feet)) point.x += stepX;
+      if (air || !blocked(point.x, point.z + stepZ, feet)) point.z += stepZ;
     }
     moved = Math.hypot(point.x - lastX, point.z - lastZ) > 0.0001;
     const wallX = Math.abs(point.x - lastX - mx) > 0.0001,
       wallZ = Math.abs(point.z - lastZ - mz) > 0.0001;
+    if (wallX) gait.vx = 0;
+    if (wallZ) gait.vz = 0;
     if (dash.bounce) {
       // Reflect only the blocked component so a glancing hit keeps its tangent.
       if (wallX) dash.bounce.x *= -0.64;
@@ -836,7 +897,25 @@ function motion(dt) {
     }
   }
 
-  head += (len > 0 && !air ? Math.sin(clock * 10) * 0.024 - head : -head) * Math.min(dt * 15, 1);
+  if (!air) {
+    const top = walkHeight(point.x, point.z);
+    jumpState.floor = Number.isFinite(top) ? top : 0;
+    // A late landing can straddle the edge of a low obstacle mid-step.
+    if (jumpState.y < jumpState.floor) {
+      if (dash.bounce) {
+        dash.bounce = null;
+        jumpState.landing = 0.13;
+      }
+      jumpState.y = jumpState.floor;
+      jumpState.velocity = 0;
+      point.y = eyeHeight + jumpState.y;
+    }
+  }
+  const bob =
+    moved && !air && jumpState.y === jumpState.floor
+      ? Math.sin(player.step * 2) * (0.018 + 0.012 * gait.blend)
+      : 0;
+  head += (bob - head) * Math.min(dt * 15, 1);
 }
 function life() {
   sky.dome.position.copy(point);

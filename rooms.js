@@ -41,7 +41,7 @@ const rooms = (() => {
   };
   const roster = () => session?.people || [];
   const local = () => roster().find((p) => p.id === session.id);
-  const invite = () => (lan || publicPage + "?v=18") + "#room=" + session.code;
+  const invite = () => (lan || publicPage + "?v=19") + "#room=" + session.code;
 
   function show(message = "", code = pageCode()) {
     if (!ready || race.active) return;
@@ -479,7 +479,7 @@ const rooms = (() => {
       for (let j = 0; j < 6 && clear; j++) {
         const nx = x + (b.x * delta) / 6,
           nz = z + (b.z * delta) / 6;
-        if (blocked(nx, nz)) clear = false;
+        if (blocked(nx, nz, b.y)) clear = false;
         else {
           x = nx;
           z = nz;
@@ -1223,7 +1223,7 @@ const rooms = (() => {
         tag.style.background = color(p.id);
         tag.hidden = true;
         document.body.append(tag);
-        a = { tag, x, z, j, h, step: 0, last: -1500 };
+        a = { tag, x, z, j, h, run, step: 0, last: -1500 };
         s.avatars.set(p.id, a);
       }
       const runner = m && !m.over && m.runners.find((u) => u.id === p.id && !u.result);
@@ -1277,8 +1277,8 @@ const rooms = (() => {
         const tx = other.x + len * (offset ? dx / gap : side);
         const tz = other.z + len * (offset ? dz / gap : 0);
         if (racing()) pxWorld = clamp(tx, -4.13, 4.13);
-        else if (!blocked(tx, tz)) pxWorld = tx;
-        if (racing() || !blocked(tx, tz)) pzWorld = tz;
+        else if (!blocked(tx, tz, a.j)) pxWorld = tx;
+        if (racing() || !blocked(tx, tz, a.j)) pzWorld = tz;
       }
       occupied.push({ x: pxWorld, z: pzWorld, j: a.j, id: p.id });
       const v = new V(pxWorld, 2.42 + a.j, pzWorld).add(raceOrigin()).project(camera);
@@ -1322,12 +1322,15 @@ const rooms = (() => {
         }
       }
       actor.g.rotation.y = a.h;
-      a.step += dt * (run ? 14 : 10) * w;
-      pose(actor, a.step, w, run);
-      for (const arm of actor.arms) arm.shoulder.rotation.z = arm.s * (0.14 + a.j * 0.26);
+      a.run += (run - a.run) * (1 - Math.exp(-12 * dt));
+      const top = racing() ? 0 : walkHeight(pxWorld, pzWorld);
+      const lift = Number.isFinite(top) ? Math.max(0, a.j - top) : a.j;
+      a.step += dt * (10 + 4 * a.run) * w;
+      pose(actor, a.step, w, a.run);
+      for (const arm of actor.arms) arm.shoulder.rotation.z = arm.s * (0.14 + lift * 0.26);
       for (const leg of actor.legs) {
-        leg.hip.rotation.x -= a.j * (leg.s > 0 ? 0.75 : 0.09);
-        leg.knee.rotation.x += a.j * 0.69;
+        leg.hip.rotation.x -= lift * (leg.s > 0 ? 0.75 : 0.09);
+        leg.knee.rotation.x += lift * 0.69;
       }
       actor.shadow.position.y = 0.074 - a.j;
       actor.charm.rotation.z = 0.23 + 0.35 * Math.sin(a.step);

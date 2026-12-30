@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#96dcff" />
     <title>杭电漫游 · 杭州电子科技大学下沙校区</title>
     <link rel="icon" href="plane.svg" />
-    <link rel="stylesheet" href="style.css?v=18" />
+    <link rel="stylesheet" href="style.css?v=19" />
   </head>
   <body>
     <canvas id="view" aria-label="下沙校区三维场景，拖动环顾，使用方向键移动"></canvas>
@@ -51,7 +51,7 @@
     <div id="nav">
       <div id="hint">
         <span><kbd>W A S D</kbd> 移动</span><span><i data-icon="mouse"></i> 拖动环顾</span
-        ><span><kbd>V</kbd> 换视角</span><span><kbd>Shift</kbd> 跑</span><span><kbd>空格</kbd> 跳</span>
+        ><span><kbd>V</kbd> 换视角</span><span><kbd>R</kbd> 切换走跑</span><span><kbd>空格</kbd> 跳</span>
       </div>
       <nav class="glass">
         <button id="walk" aria-pressed="false" title="第一人称 (V)"><i data-icon="eye"></i>第一人称</button>
@@ -114,17 +114,21 @@
         ><button id="hop"><i data-icon="up"></i>跳跃<kbd>空格</kbd></button>
       </div>
     </section>
+    <div class="glass" id="gait" role="group" aria-label="移动方式">
+      <button id="stroll" title="走路（R 切换）" aria-pressed="true"><i data-icon="walk"></i>走路</button>
+      <button id="jog" title="跑步（R 切换）" aria-pressed="false"><i data-icon="sprint"></i>跑步</button>
+    </div>
     <div id="joy"><div></div></div>
     <div id="toast" role="status"></div>
     <dialog id="panel" class="glass" aria-labelledby="heading"></dialog>
     <audio id="music" src="spring.m4a" preload="none" loop></audio>
     <script src="three.min.js"></script>
-    <script src="data.js?v=18"></script>
-    <script src="campus.js?v=18"></script>
-    <script src="parkour.js?v=18"></script>
-    <script src="wardrobe.js?v=18"></script>
-    <script src="room-libs.js?v=18"></script>
-    <script src="rooms.js?v=18"></script>
-    <script src="app.js?v=18"></script>
+    <script src="data.js?v=19"></script>
+    <script src="campus.js?v=19"></script>
+    <script src="parkour.js?v=19"></script>
+    <script src="wardrobe.js?v=19"></script>
+    <script src="room-libs.js?v=19"></script>
+    <script src="rooms.js?v=19"></script>
+    <script src="app.js?v=19"></script>
   </body>
 </html>

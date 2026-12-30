@@ -1,6 +1,6 @@
 "use strict";
 // Heights are relative to the paving. Use the same ballistic arc in both modes.
-const jumpState = { y: 0, velocity: 0, landing: 0, queued: 0 };
+const jumpState = { y: 0, floor: 0, velocity: 0, landing: 0, queued: 0 };
 // Seconds and metres. Keep the camera and the ground shadow outside the spinning joint.
 const dashDuration = 3,
   dashCooldown = 4;
@@ -21,7 +21,7 @@ function startDive() {
   goal = null;
   if (race.active) race.spin = race.slide = 0;
   // A running take-off or one short push near the apex. Never stack vertical boosts.
-  if (!j.y && !j.velocity) j.velocity = 5.9;
+  if (j.y === j.floor && !j.velocity) j.velocity = 5.9;
   else j.velocity = clamp(j.velocity + 2.2, 1.8, Math.min(7, Math.sqrt(44 * Math.max(0, 3.94 - j.y))));
   j.landing = j.queued = 0;
 }
@@ -91,6 +91,7 @@ function dashHUD() {
   const b = $("#roll");
   const role = rooms.role();
   b.hidden = air || !!travel || !!role;
+  $("#gait").hidden = b.hidden || race.active;
   const d = $("#dive");
   d.hidden = b.hidden;
   d.disabled = !!(
@@ -171,6 +172,7 @@ function bumpPlayer(x, z, force) {
 }
 function dashMotion(dt, vx, vz, speed) {
   const len = Math.hypot(vx, vz);
+  if (dash.bounce || dive.left || dash.left) gait.vx = gait.vz = 0;
   if (dash.bounce) {
     dashTick(dt);
     return bounceMotion(dt);
@@ -191,16 +193,17 @@ function dashMotion(dt, vx, vz, speed) {
     dashTick(dt);
     return [Math.sin(dash.angle) * distance, -Math.cos(dash.angle) * distance];
   }
-  const k = (speed * dt) / Math.max(1, len);
+  const k = speed / Math.max(1, len);
   dashTick(dt);
-  return [vx * k, vz * k];
+  return air ? [vx * k * dt, vz * k * dt] : stride(dt, vx * k, vz * k);
 }
 function groundPlayer() {
+  stopStride();
   clearDash();
-  Object.assign(jumpState, { y: 0, velocity: 0, landing: 0, queued: 0 });
+  Object.assign(jumpState, { y: 0, floor: 0, velocity: 0, landing: 0, queued: 0 });
 }
 function sprinting() {
-  return dash.left > 0 || race.active || keys.has("shift") || Math.hypot(stick.x, stick.y) > 0.86;
+  return dash.left > 0 || race.active || (!rooms.role() && (gait.run || keys.has("shift")));
 }
 function leap() {
   if (rooms.role() === "rider") return rooms.lift();
@@ -221,11 +224,11 @@ function leap() {
     }
   }
   const j = jumpState;
-  if (j.y > 0 || j.velocity > 0) {
-    if (j.velocity < 0 && j.y < 0.85) j.queued = 0.13;
+  if (j.y > j.floor || j.velocity > 0) {
+    if (j.velocity < 0 && j.y - j.floor < 0.85) j.queued = 0.13;
     return;
   }
-  j.velocity = race.active ? 9.55 : 12.5;
+  j.velocity = race.active ? 9.55 : Math.min(12.5, Math.sqrt(44 * (3.94 - j.floor)));
   j.landing = j.queued = 0;
 }
 function airborne(dt) {
@@ -233,11 +236,12 @@ function airborne(dt) {
   const j = jumpState;
   j.landing = Math.max(0, j.landing - dt);
   j.queued = Math.max(0, j.queued - dt);
-  if (j.y || j.velocity) {
+  if (j.y > j.floor || j.velocity) {
     j.y += dt * (j.velocity - 11 * dt);
     j.velocity -= 22 * dt;
-    if (j.y <= 0 && j.velocity < 0) {
-      j.y = j.velocity = 0;
+    if (j.y <= j.floor && j.velocity < 0) {
+      j.y = j.floor;
+      j.velocity = 0;
       j.landing = 0.19;
       if (j.queued) leap();
     }
@@ -246,7 +250,7 @@ function airborne(dt) {
 }
 function athleticPose(a) {
   const j = jumpState,
-    tuck = smooth(clamp(j.y / 0.96, 0, 1)),
+    tuck = smooth(clamp((j.y - j.floor) / 0.96, 0, 1)),
     bend = Math.sin((PI * j.landing) / 0.19);
   const rise = clamp(j.velocity / 9, -1, 1);
   const idle = (1 - a.weight) * (1 - tuck);
