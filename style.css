@@ -2359,3 +2359,113 @@ dialog:has(.runMenu) {
     bottom: 80px;
   }
 }
+
+.trick {
+  position: absolute;
+  right: 104px;
+  bottom: 148px;
+  z-index: 3;
+  width: 62px;
+  height: 62px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: linear-gradient(#2fcbca, #087995);
+  color: white;
+  box-shadow:
+    0 4px 14px #11365452,
+    inset 0 -4px #06234c38;
+  font-size: 15px;
+  font-weight: 800;
+  padding: 0;
+  touch-action: none;
+}
+.trick:disabled {
+  background: #1e3c68;
+  cursor: default;
+}
+.trick kbd {
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  background: #153767;
+  color: white;
+  border: 1px solid;
+  border-radius: 7px;
+}
+#lift {
+  bottom: 225px;
+  background: linear-gradient(#ae89fc, #6440cd);
+}
+#lift.aiming {
+  bottom: 110px;
+  background: linear-gradient(#ff818e, #ce2455);
+}
+#aimHint {
+  position: absolute;
+  left: 50%;
+  bottom: 23%;
+  transform: translateX(-50%);
+  background: #142e51df;
+  color: white;
+  padding: 7px 13px;
+  border-radius: 24px;
+  pointer-events: none;
+  font-size: 14px;
+  white-space: nowrap;
+}
+@media (pointer: coarse), (max-width: 730px) {
+  .trick {
+    right: 151px;
+    bottom: 163px;
+    width: 56px;
+    height: 56px;
+    font-size: 14px;
+  }
+  .trick kbd {
+    display: none;
+  }
+  #lift {
+    right: 84px;
+    bottom: 264px;
+  }
+  #lift.aiming {
+    bottom: 201px;
+  }
+  #aimHint {
+    bottom: 34%;
+    font-size: 12px;
+  }
+  body.racing #dive {
+    right: calc(5vw + 73px);
+    bottom: calc(6vh + 74px);
+  }
+}
+@media (max-height: 560px) {
+  .trick {
+    right: 142px;
+    bottom: 91px;
+    width: 54px;
+    height: 54px;
+  }
+  #lift {
+    right: 76px;
+    bottom: 154px;
+  }
+  #lift.aiming {
+    bottom: 90px;
+  }
+  body.racing #dive {
+    right: calc(4vw + 72px);
+    bottom: 80px;
+  }
+}
+@media (max-width: 358px) and (min-height: 561px) {
+  #dive {
+    right: 81px;
+    bottom: 262px;
+  }
+  #lift {
+    right: 147px;
+    bottom: 250px;
+  }
+}

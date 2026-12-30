@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#96dcff" />
     <title>杭电漫游 · 杭州电子科技大学下沙校区</title>
     <link rel="icon" href="plane.svg" />
-    <link rel="stylesheet" href="style.css?v=17" />
+    <link rel="stylesheet" href="style.css?v=18" />
   </head>
   <body>
     <canvas id="view" aria-label="下沙校区三维场景，拖动环顾，使用方向键移动"></canvas>
@@ -89,6 +89,9 @@
         <i data-icon="group"></i><span id="roomLabel">联机</span>
       </button>
     </div>
+    <button id="dive" class="trick" title="飞扑 (J)" aria-label="飞扑"><span>飞扑</span><kbd>J</kbd></button>
+    <button id="lift" class="trick" hidden><span>举起</span><kbd>G</kbd></button>
+    <div id="aimHint" hidden></div>
     <button id="roll" title="滚动冲刺 (F)" aria-label="滚动冲刺"><span>滚动</span><kbd>F</kbd></button>
     <button id="jump" aria-label="跳跃"><i data-icon="up"></i>跳</button>
     <section id="raceUI" aria-label="校园跑酷">
@@ -116,12 +119,12 @@
     <dialog id="panel" class="glass" aria-labelledby="heading"></dialog>
     <audio id="music" src="spring.m4a" preload="none" loop></audio>
     <script src="three.min.js"></script>
-    <script src="data.js?v=17"></script>
-    <script src="campus.js?v=17"></script>
-    <script src="parkour.js?v=17"></script>
-    <script src="wardrobe.js?v=17"></script>
-    <script src="room-libs.js?v=17"></script>
-    <script src="rooms.js?v=17"></script>
-    <script src="app.js?v=17"></script>
+    <script src="data.js?v=18"></script>
+    <script src="campus.js?v=18"></script>
+    <script src="parkour.js?v=18"></script>
+    <script src="wardrobe.js?v=18"></script>
+    <script src="room-libs.js?v=18"></script>
+    <script src="rooms.js?v=18"></script>
+    <script src="app.js?v=18"></script>
   </body>
 </html>

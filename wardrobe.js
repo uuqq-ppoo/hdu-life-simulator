@@ -1064,6 +1064,10 @@ const wardrobe = (() => {
   // Pose the single soft shell after applying the common walk, jump and slide.
   function drape(a, resting = false) {
     const { upper, face, legs, pelvis, arms } = a;
+    for (const { shoulder } of arms) {
+      shoulder.position.y = -0.094;
+      shoulder.scale.y = 1;
+    }
     if (a.recoiling) pelvis.rotation.set(0, 0, 0);
     pelvis.rotation.x = 0;
     const landing = a === player ? Math.sin((PI * jumpState.landing) / 0.19) : 0;

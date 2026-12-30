@@ -5,13 +5,69 @@ const jumpState = { y: 0, velocity: 0, landing: 0, queued: 0 };
 const dashDuration = 3,
   dashCooldown = 4;
 const dash = { left: 0, cooldown: 0, angle: 0, bounce: null, impact: 0 };
+const diveDuration = 0.54;
+const dive = { left: 0, cooldown: 0, angle: 0 };
+function startDive() {
+  if (!ready || air || travel || panel.open || dash.bounce || dive.cooldown || rooms.role()) return;
+  if (race.active && (race.phase !== "run" || race.flight || race.dist < race.underGate)) return;
+  const j = jumpState;
+  const [right, forward] = moveInput();
+  dive.angle = dash.left
+    ? dash.angle
+    : yaw + (Math.hypot(right, forward) > 0.1 ? Math.atan2(right, forward) : 0);
+  dive.left = diveDuration;
+  dive.cooldown = 1.75;
+  dash.left = 0;
+  goal = null;
+  if (race.active) race.spin = race.slide = 0;
+  // A running take-off or one short push near the apex. Never stack vertical boosts.
+  if (!j.y && !j.velocity) j.velocity = 5.9;
+  else j.velocity = clamp(j.velocity + 2.2, 1.8, Math.min(7, Math.sqrt(44 * Math.max(0, 3.94 - j.y))));
+  j.landing = j.queued = 0;
+}
+function actionPose(a, seconds, role) {
+  if (!seconds && !role) return;
+  if (a.cup) a.cup.visible = false;
+  if (seconds) {
+    const t = 1 - seconds / diveDuration;
+    const extension = smooth(clamp(Math.min(t / 0.22, (1 - t) / 0.28), 0, 1));
+    a.pelvis.rotation.x = 1.26 * extension;
+    a.face.rotation.x -= 0.56 * extension;
+    a.upper.scale.y += 0.1 * extension;
+    for (const { s, shoulder, elbow } of a.arms) {
+      shoulder.rotation.set(-0.3 * extension, 0, s * (0.43 + 2.24 * extension));
+      elbow.rotation.x = -0.16;
+    }
+    for (const { hip, knee, s } of a.legs) {
+      hip.rotation.x = extension * (0.22 + s * 0.18);
+      knee.rotation.x = extension * 0.28;
+    }
+  } else if (role === "base") {
+    a.upper.rotation.set(0, 0, 0);
+    for (const { s, shoulder, elbow } of a.arms) {
+      shoulder.rotation.set(0.12, 0, s * 3.52);
+      shoulder.scale.y = 2.04;
+      elbow.rotation.x = -0.24;
+      shoulder.position.y = 0.29;
+    }
+  } else {
+    a.upper.rotation.z = 0.08 * Math.sin(clock * 4);
+    for (const { s, shoulder } of a.arms) shoulder.rotation.z = s * (1.5 + 0.42 * Math.cos(clock * 8));
+    for (const { hip, knee, s } of a.legs) {
+      hip.rotation.x = -1.25 + s * 0.17 * Math.sin(clock * 6);
+      knee.rotation.x = 0.66;
+    }
+  }
+}
 function clearDash(reset = false) {
+  dive.left = 0;
+  if (reset) dive.cooldown = 0;
   dash.left = dash.impact = 0;
   dash.bounce = null;
   if (reset) dash.cooldown = 0;
 }
 function rollDash() {
-  if (!ready || panel.open || air || travel || dash.bounce) return;
+  if (!ready || panel.open || air || travel || dash.bounce || dive.left || rooms.role()) return;
   if (dash.left) {
     dash.left = 0;
     return;
@@ -27,11 +83,24 @@ function rollDash() {
 function dashTick(dt) {
   dash.left = dash.left <= dt + 1e-7 ? 0 : dash.left - dt;
   dash.cooldown = dash.cooldown <= dt + 1e-7 ? 0 : dash.cooldown - dt;
+  dive.left = Math.max(0, dive.left - dt);
+  dive.cooldown = Math.max(0, dive.cooldown - dt);
   dash.impact = Math.max(0, dash.impact - dt);
 }
 function dashHUD() {
   const b = $("#roll");
-  b.hidden = air || !!travel;
+  const role = rooms.role();
+  b.hidden = air || !!travel || !!role;
+  const d = $("#dive");
+  d.hidden = b.hidden;
+  d.disabled = !!(
+    dive.cooldown ||
+    dash.bounce ||
+    (race.active && (race.phase !== "run" || race.flight || race.dist < race.underGate))
+  );
+  const text = dive.cooldown ? Math.max(0.1, dive.cooldown).toFixed(1) + "s" : "飞扑";
+  if (d.firstElementChild.textContent !== text) d.firstElementChild.textContent = text;
+  rooms.actionHUD();
   const label = dash.left ? "刹车" : dash.cooldown ? dash.cooldown.toFixed(1) + "s" : "滚动";
   if (b.firstElementChild.textContent !== label) b.firstElementChild.textContent = label;
   b.classList.toggle("rolling", dash.left > 0);
@@ -42,6 +111,7 @@ function dashHUD() {
     b.setAttribute("aria-label", dash.left ? "停止滚动" : "滚动冲刺");
   b.disabled = !!(
     dash.bounce ||
+    dive.left ||
     (dash.cooldown && !dash.left) ||
     (race.active && (race.phase !== "run" || race.slide || race.flight))
   );
@@ -88,6 +158,7 @@ function bumpPlayer(x, z, force) {
   )
     return;
   dash.left = 0;
+  dive.left = 0;
   dash.impact = 0.42;
   goal = null;
   jumpState.velocity = jumpState.queued = jumpState.landing = 0;
@@ -103,6 +174,13 @@ function dashMotion(dt, vx, vz, speed) {
   if (dash.bounce) {
     dashTick(dt);
     return bounceMotion(dt);
+  }
+  if (dive.left) {
+    const step = Math.min(dt, dive.left);
+    const distance = step * (10 + (10 * (dive.left - step / 2)) / diveDuration);
+    heading = PI - dive.angle;
+    dashTick(dt);
+    return [Math.sin(dive.angle) * distance, -Math.cos(dive.angle) * distance];
   }
   if (dash.left) {
     const target = len > 0.1 ? Math.atan2(vx, -vz) : yaw;
@@ -125,13 +203,17 @@ function sprinting() {
   return dash.left > 0 || race.active || keys.has("shift") || Math.hypot(stick.x, stick.y) > 0.86;
 }
 function leap() {
-  if (dash.bounce) return;
+  if (rooms.role() === "rider") return rooms.lift();
+  if (dash.bounce || dive.left || rooms.role()) return;
   if (!ready || travel || air || panel.open || (race.active && race.phase !== "run")) return;
   if (race.active) {
     if (race.flight || race.dist < race.underGate) return;
     race.slide = 0;
     if ((jumpState.y > 0 || jumpState.velocity > 0) && !race.extra) {
-      jumpState.velocity = jumpState.y < 0.9 ? 11 : 9;
+      jumpState.velocity = Math.min(
+        jumpState.y < 0.9 ? 11 : 9,
+        Math.sqrt(44 * Math.max(0, 3.94 - jumpState.y)),
+      );
       race.extra = true;
       race.spin = 0.52;
       jumpState.queued = 0;
@@ -143,7 +225,7 @@ function leap() {
     if (j.velocity < 0 && j.y < 0.85) j.queued = 0.13;
     return;
   }
-  j.velocity = 8.7;
+  j.velocity = race.active ? 9.55 : 12.5;
   j.landing = j.queued = 0;
 }
 function airborne(dt) {
@@ -332,6 +414,7 @@ function slide() {
   dash.bounce = null;
   if (jumpState.y > 0) jumpState.velocity = -21;
   dash.left = 0;
+  dive.left = 0;
   r.slide = 0.83;
   r.spin = 0;
 }
@@ -392,7 +475,7 @@ function raceMenu() {
   <div class="boostGuide">${Object.values(boosts)
     .map(([title, color, info]) => `<span><b style="border-color:${color}">${title}</b>${info}</span>`)
     .join("")}</div>
-  <small>按 F 或点「滚动」冲刺，滑铲会结束滚动。按实际用时计分，每颗星减 0.2 秒，撞障碍加 2 秒。</small></div>`,
+  <small>按 J 飞扑，按 F 滚动，滑铲可收招。按实际用时计分，每颗星减 0.2 秒，撞障碍加 2 秒。</small></div>`,
   );
   panel.querySelectorAll("[data-race]").forEach((b) => (b.onclick = () => startRace(+b.dataset.race)));
 }
@@ -589,6 +672,8 @@ function initRun() {
   for (const [id, action] of [
     ["jump", leap],
     ["roll", rollDash],
+    ["dive", startDive],
+    ["lift", rooms.lift],
     ["hop", leap],
     ["slide", slide],
     ["toLeft", () => lane(-1)],
@@ -649,6 +734,7 @@ function collect(kind) {
     dash.bounce = null;
     r.lift = jumpState.y;
     dash.left = 0;
+    dive.left = 0;
     r.flight = 4;
     r.slide = r.spin = 0;
     jumpState.velocity = 0;
@@ -695,6 +781,7 @@ function passRow(row) {
       feedback("护盾挡住了碰撞", false);
     } else {
       dash.left = 0;
+      dive.left = 0;
       r.hits++;
       r.combo = 0;
       r.shake = 1;
@@ -782,7 +869,7 @@ function updateRace(dt) {
   while (dt > 0 && r.dist < r.route.length && !lost()) {
     const next = r.model.rows[r.cursor];
     const stop = next?.d ?? (r.section + 1) * sectorLength;
-    r.speed = runningSpeed(r.route, r.dist) * (dash.left ? 1.52 : 1);
+    r.speed = runningSpeed(r.route, r.dist) * (dash.left ? 1.52 : dive.left ? 1.4 : 1);
     const step = Math.min(dt, 1 / 120, (stop - r.dist) / r.speed);
     dt -= step;
     r.time += step;

@@ -41,7 +41,7 @@ const rooms = (() => {
   };
   const roster = () => session?.people || [];
   const local = () => roster().find((p) => p.id === session.id);
-  const invite = () => (lan || publicPage + "?v=17") + "#room=" + session.code;
+  const invite = () => (lan || publicPage + "?v=18") + "#room=" + session.code;
 
   function show(message = "", code = pageCode()) {
     if (!ready || race.active) return;
@@ -95,6 +95,9 @@ const rooms = (() => {
       joined: false,
       id: owner ? 0 : null,
       serial: 0,
+      pairs: [],
+      actions: 0,
+      request: null,
       sequence: 0,
       lastImpulse: 0,
       previous: new Map(),
@@ -148,8 +151,8 @@ const rooms = (() => {
     if (session !== s) return;
     if (!window.Peer || !window.RTCPeerConnection)
       return disconnect("当前浏览器不支持联机，请用系统浏览器、Chrome 或 Safari 打开。");
-    const hostId = "hdu17-" + s.code;
-    const peer = (s.peer = new Peer(s.owner ? hostId : "hdu17-g-" + token(18), { secure: true, debug: 0 }));
+    const hostId = "hdu18-" + s.code;
+    const peer = (s.peer = new Peer(s.owner ? hostId : "hdu18-g-" + token(18), { secure: true, debug: 0 }));
     const alive = () => session === s && s.peer === peer;
     let failed = false;
     const retry = () => {
@@ -306,6 +309,211 @@ const rooms = (() => {
       toast("已加入 · 点联机人数集合或准备比赛");
     }
   }
+  // Only the room owner can create a pair. Requests are repeated until acknowledged
+  // so a dropped classroom snapshot cannot turn a throw into another pickup.
+  const carryHeight = 1.54;
+  const pairFor = (s, id) => s?.pairs.find((p) => p.base === id || p.rider === id);
+  function role(id = session?.id) {
+    if (!active() || race.active || travel || air) return "";
+    const pair = pairFor(session, id);
+    return pair ? (pair.base === id ? "base" : "rider") : "";
+  }
+  function available(p) {
+    return p && !p[6] && !p[15] && p[13] < 0 && !p[12] && !p[18] && !p[21];
+  }
+  function lift() {
+    if (!active() || race.active || air || travel || panel.open) return;
+    const s = session;
+    if (s.request) return;
+    const job = role();
+    if (!job && (jumpState.y || dash.left || dash.bounce || dive.left)) return toast("站稳后再举人");
+    const request = {
+      seq: ++s.actions,
+      kind: job === "rider" ? "escape" : job === "base" ? "throw" : "pick",
+      angle: yaw,
+    };
+    if (s.owner) {
+      Object.assign(local(), posePacket());
+      takeAction(s, local(), request);
+      tick(s);
+    } else {
+      s.request = request;
+      tick(s);
+    }
+  }
+  function takeAction(s, u, req) {
+    if (
+      !Number.isSafeInteger(req?.seq) ||
+      req.seq < 1 ||
+      req.seq <= (u.ack || 0) ||
+      !Number.isFinite(req.angle)
+    )
+      return;
+    u.ack = req.seq;
+    u.missed = false;
+    const pair = pairFor(s, u.id);
+    if (pair) {
+      if (req.kind === "throw" && pair.base === u.id && available(u.state)) release(s, pair, req.angle, true);
+      else if (req.kind === "escape" && pair.rider === u.id) release(s, pair, req.angle, false);
+      return;
+    }
+    if (req.kind !== "pick") return;
+    const a = u.state;
+    const free = (v) =>
+      available(v.state) && v.state[3] < 0.1 && !pairFor(s, v.id) && !(s.lock.get(v.id) > now());
+    let best = null,
+      range = 4.2;
+    if (free(u))
+      for (const v of s.people) {
+        if (v === u || !free(v)) continue;
+        const dx = v.state[0] - a[0],
+          dz = v.state[1] - a[1];
+        const dist = Math.hypot(dx, dz);
+        if (dist > range) continue;
+        let clear = true;
+        for (let i = 1; i < 12; i++)
+          if (blocked(a[0] + (dx * i) / 12, a[1] + (dz * i) / 12)) {
+            clear = false;
+            break;
+          }
+        if (clear) {
+          best = v;
+          range = dist;
+        }
+      }
+    if (!best) {
+      u.missed = true;
+      if (u.id === 0) toast("靠近站稳的同学再试，距离要在 4.2 米以内");
+      return;
+    }
+    s.pairs.push({
+      base: u.id,
+      rider: best.id,
+      until: now() + 6000,
+      fromX: best.state[0],
+      fromZ: best.state[1],
+    });
+    s.previous.delete(u.id);
+    s.previous.delete(best.id);
+    if (best.id === 0) groundPlayer();
+  }
+  function release(s, pair, angle, thrown) {
+    s.pairs = s.pairs.filter((p) => p !== pair);
+    const base = s.people.find((p) => p.id === pair.base),
+      rider = s.people.find((p) => p.id === pair.rider);
+    if (!rider) return;
+    // Separate the pair even on timeout. A short lock prevents an immediate re-grab.
+    const event = {
+      seq: ++s.sequence,
+      x: Math.sin(angle),
+      z: -Math.cos(angle),
+      force: thrown ? 17 : 5,
+      round: "",
+      release: true,
+    };
+    s.lock.set(pair.rider, now() + 2400);
+    s.lock.set(pair.base, now() + 700);
+    s.impulses.set(pair.rider, { event, expires: now() + 900 });
+    if (pair.rider === 0) applyImpulse(s, event);
+    if (base && thrown) base.toss = now();
+  }
+  function managePairs(s) {
+    for (const pair of s.pairs.slice()) {
+      const a = s.people.find((p) => p.id === pair.base),
+        b = s.people.find((p) => p.id === pair.rider);
+      if (!available(a?.state) || !available(b?.state) || now() > pair.until)
+        release(s, pair, (a?.state[2] || 0) + PI / 2, false);
+    }
+  }
+  function raise(pair, x, z) {
+    const progress = clamp((now() + session.offset - pair.until + 6000) / 260, 0, 1);
+    const f = smooth(progress);
+    return [
+      pair.fromX + (x - pair.fromX) * f,
+      pair.fromZ + (z - pair.fromZ) * f,
+      carryHeight * f + 0.52 * Math.sin(PI * progress),
+    ];
+  }
+  function tossPose(a, u = local()) {
+    if (!u?.toss || race.active) return;
+    const t = (now() + session.offset - u.toss) / 330;
+    if (t < 0 || t > 1) return;
+    a.upper.rotation.x += 0.38 * Math.sin(t * PI);
+    for (const arm of a.arms) arm.shoulder.rotation.set(-1.86 * (1 - t), 0, arm.s * 0.76);
+  }
+  function follow(dt) {
+    if (role() !== "rider") return false;
+    const base = roster().find((p) => p.id === pairFor(session, session.id).base);
+    if (!base) return false;
+    dashTick(dt);
+    goal = null;
+    jumpState.velocity = jumpState.landing = jumpState.queued = 0;
+    const [x, z, y] = raise(pairFor(session, session.id), base.state[0], base.state[1]);
+    jumpState.y = y;
+    point.set(x, eyeHeight + y, z);
+    heading = base.state[2];
+    return true;
+  }
+  let guide;
+  function drawAim(enabled) {
+    if (guide) guide.visible = enabled;
+    if (!enabled) return;
+    if (!guide) {
+      guide = new T.Group();
+      const mat = new T.MeshBasicMaterial({ color: 0xffef85, transparent: true, opacity: 0.93 });
+      const geo = new T.SphereGeometry(0.063, 8, 6);
+      for (let i = 0; i < 16; i++) guide.add(new T.Mesh(geo, mat));
+      const ring = new T.Mesh(new T.RingGeometry(0.53, 0.66, 40), mat);
+      ring.rotation.x = -PI / 2;
+      guide.add(ring);
+      world.add(guide);
+    }
+    const b = rebound(Math.sin(yaw), -Math.cos(yaw), 17, carryHeight);
+    const step = b.duration / 16;
+    b.age = squashTime;
+    let x = point.x,
+      z = point.z,
+      clear = true;
+    for (let i = 0; i < 16; i++) {
+      const delta = stepRebound(b, step);
+      for (let j = 0; j < 6 && clear; j++) {
+        const nx = x + (b.x * delta) / 6,
+          nz = z + (b.z * delta) / 6;
+        if (blocked(nx, nz)) clear = false;
+        else {
+          x = nx;
+          z = nz;
+        }
+      }
+      const dot = guide.children[i];
+      dot.visible = clear;
+      dot.position.set(x, b.y + 0.72, z);
+    }
+    guide.children[16].position.set(x, 0.15, z);
+    guide.children[16].material.color.set(clear ? 0xffef85 : 0xff7253);
+  }
+  function actionHUD() {
+    const b = $("#lift"),
+      hint = $("#aimHint"),
+      job = role();
+    b.hidden = !active() || race.active || air || !!travel;
+    hint.hidden = !job;
+    drawAim(job === "base");
+    if (b.hidden) return;
+    b.classList.toggle("aiming", !!job);
+    const text = job === "rider" ? "挣脱" : job === "base" ? "扔出" : "举起";
+    if (b.firstElementChild.textContent !== text) b.firstElementChild.textContent = text;
+    b.disabled = !!session.request;
+    if (job) {
+      $("#toast").classList.remove("show");
+      const time = Math.max(
+        0,
+        Math.ceil((pairFor(session, session.id).until - now() - session.offset) / 1000),
+      );
+      const info = (job === "rider" ? "按跳跃或点挣脱" : "转动视角瞄准，再点扔出或按 G") + " · " + time + "s";
+      if (hint.textContent !== info) hint.textContent = info;
+    }
+  }
   function posePacket() {
     const q = (n) => Math.round(n * 100) / 100;
     const p = race.active && !race.match ? race.back.pos : point;
@@ -333,11 +541,12 @@ const rooms = (() => {
       b ? b.force : 0,
       b ? q(Math.atan2(b.x, b.z)) : 0,
       b ? q(b.height) : 0,
+      race.active && !race.match ? 0 : q(dive.left),
     ];
     return { state, look: wardrobe.outfit() };
   }
   function validPose(o) {
-    if (!Array.isArray(o?.state) || o.state.length !== 21 || !o.state.every(Number.isFinite)) return false;
+    if (!Array.isArray(o?.state) || o.state.length !== 22 || !o.state.every(Number.isFinite)) return false;
     const [x, z, h, j, w, r, a, stars, hits] = o.state;
     return (
       Math.abs(x) <= 160 &&
@@ -365,6 +574,8 @@ const rooms = (() => {
       Math.abs(o.state[19]) <= 3.15 &&
       o.state[20] >= 0 &&
       o.state[20] <= 4 &&
+      o.state[21] >= 0 &&
+      o.state[21] <= diveDuration &&
       w >= 0 &&
       w <= 1 &&
       [0, 1].includes(r) &&
@@ -398,6 +609,7 @@ const rooms = (() => {
     const u = item.person;
     u.state = p.state;
     u.look = p.look;
+    if (p.action) takeAction(s, u, p.action);
     if (!s.match || s.match.over) u.ready = Boolean(p.ready) && p.round === (s.match?.key || "");
     if (p.result) record(s, u.id, p.result);
   }
@@ -452,6 +664,26 @@ const rooms = (() => {
     s.last = arrival;
     s.id = p.id;
     s.people = p.people;
+    const wasRider = role() === "rider";
+    s.pairs = Array.isArray(p.pairs)
+      ? p.pairs.filter(
+          (pair) =>
+            pair &&
+            Number.isFinite(pair.until) &&
+            pair.base !== pair.rider &&
+            Number.isFinite(pair.fromX) &&
+            Math.abs(pair.fromX) <= 160 &&
+            Number.isFinite(pair.fromZ) &&
+            Math.abs(pair.fromZ) <= 205 &&
+            s.people.some((u) => u.id === pair.base) &&
+            s.people.some((u) => u.id === pair.rider),
+        )
+      : [];
+    if (!wasRider && role() === "rider") groundPlayer();
+    if (s.request && local().ack >= s.request.seq) {
+      if (local().missed) toast("靠近站稳的同学再试，距离要在 4.2 米以内");
+      s.request = null;
+    }
     s.course = p.course;
     const fresh = m && m.key !== s.match?.key;
     s.match = m;
@@ -469,7 +701,8 @@ const rooms = (() => {
   function trackDistance(p, course, elapsed) {
     const dt = clamp(elapsed - p[16], -0.12, 0.26);
     const boost = Math.min(Math.max(0, dt), p[12]);
-    return Math.min(course.length, p[13] + runningSpeed(course, p[13]) * (dt + boost * 0.52));
+    const lunge = Math.min(Math.max(0, dt), p[21]);
+    return Math.min(course.length, p[13] + runningSpeed(course, p[13]) * (dt + boost * 0.52 + lunge * 0.4));
   }
   // The host sweeps relative positions between packets. A short contact lock on
   // both participants prevents the same overlap from firing on successive ticks.
@@ -479,13 +712,14 @@ const rooms = (() => {
     for (const u of s.people) {
       const p = u.state;
       const track = p[13] >= 0;
-      if (p[6] || p[15] || p[11] || p[14] || p[18] || time < (s.lock.get(u.id) || 0)) continue;
+      if (pairFor(s, u.id) || p[6] || p[15] || p[11] || p[14] || p[18] || time < (s.lock.get(u.id) || 0))
+        continue;
       if (track && (!s.match || s.match.over || !s.match.runners.some((r) => r.id === u.id && !r.result)))
         continue;
       const elapsed = track ? (time - s.match.start) / 1000 : 0;
       if (track && Math.abs(elapsed - p[16]) > 0.45) continue;
       const z = track ? -trackDistance(p, courses[s.match.course], elapsed) : p[1];
-      const body = { u, x: p[0], z, y: p[3], track, rolling: p[12] > 0 };
+      const body = { u, x: p[0], z, y: p[3], track, rolling: p[12] > 0 || p[21] > 0 };
       const prev = s.previous.get(u.id);
       // Reject teleports, transitions between modes and stale positions.
       if (prev && prev.track === track && Math.hypot(prev.x - body.x, prev.z - body.z) < 5) body.prev = prev;
@@ -563,6 +797,11 @@ const rooms = (() => {
     )
       return;
     s.lastImpulse = event.seq;
+    if (event.release && race.active) return;
+    if (event.release && !panel.open && !air && !travel) {
+      jumpState.y = carryHeight;
+      point.y = eyeHeight + carryHeight;
+    }
     if (event.round === (racing() ? race.match : "")) bumpPlayer(event.x, event.z, event.force);
   }
   function tick(s) {
@@ -572,6 +811,7 @@ const rooms = (() => {
       if (s.joined && now() - s.last > 14000) return disconnect("房主暂时没有响应，请重新加入。");
       const packet = {
         ...posePacket(),
+        action: s.request,
         name: nickname,
         t: now(),
         ready: s.prepared,
@@ -598,6 +838,7 @@ const rooms = (() => {
         for (const u of m.runners) u.result ??= { quit: true };
       m.over = m.runners.every((u) => u.result);
     }
+    managePairs(s);
     contacts(s);
     for (const [c, item] of s.links)
       if (item.person)
@@ -607,6 +848,7 @@ const rooms = (() => {
           id: item.person.id,
           impulse: s.impulses.get(item.person.id)?.event,
           people: s.people,
+          pairs: s.pairs,
           course: s.course,
           match: s.match,
         });
@@ -821,6 +1063,8 @@ const rooms = (() => {
   function begin(s) {
     if (panel.open) panel.close();
     const m = s.match;
+    s.pairs = [];
+    s.request = null;
     s.lock.clear();
     s.impulses.clear();
     s.previous.clear();
@@ -992,7 +1236,26 @@ const rooms = (() => {
         if (p.state[13] < 0 || Math.floor(p.state[13] / sectorLength) !== race.section) continue;
         z = point.z + race.dist - trackDistance(p.state, race.route, race.time);
       }
-      const lerp = Math.hypot(a.x - x, a.z - z) > 8 ? 1 : 1 - Math.exp(-dt * (p.state[18] ? 36 : 24));
+      const job = role(p.id);
+      if (job === "rider") {
+        const base = s.people.find((v) => v.id === pairFor(s, p.id).base);
+        if (base.id === s.id) {
+          x = point.x;
+          z = point.z;
+          h = heading;
+        } else {
+          x = base.state[0];
+          z = base.state[1];
+          h = base.state[2];
+        }
+        [x, z, j] = raise(pairFor(s, p.id), x, z);
+      }
+
+      const lerp = job
+        ? 1
+        : Math.hypot(a.x - x, a.z - z) > 8
+          ? 1
+          : 1 - Math.exp(-dt * (p.state[18] ? 36 : 24));
       a.x += (x - a.x) * lerp;
       a.z = racing() ? z : a.z + (z - a.z) * lerp;
       a.j += (j - a.j) * lerp;
@@ -1002,6 +1265,7 @@ const rooms = (() => {
       // Avoid stacking faces during interpolation. Preserve the actual contact
       // direction and let a jump pass directly over another player.
       for (const other of occupied) {
+        if (job && pairFor(s, p.id) === pairFor(s, other.id)) continue;
         const dx = pxWorld - other.x,
           dz = pzWorld - other.z;
         const gap = Math.hypot(dx, dz),
@@ -1020,8 +1284,8 @@ const rooms = (() => {
       const v = new V(pxWorld, 2.42 + a.j, pzWorld).add(raceOrigin()).project(camera);
       const px = ((v.x + 1) * innerWidth) / 2,
         py = ((1 - v.y) * innerHeight) / 2;
-      if (v.z < 0 || v.z >= 1 || px < 0 || py > innerHeight || px > innerWidth || py < 0) continue;
-      if (!taken.some(([x, y]) => Math.abs(x - px) < 86 && Math.abs(y - py) < 28)) {
+      if (!job && (v.z < 0 || v.z >= 1 || px < 0 || py > innerHeight || px > innerWidth || py < 0)) continue;
+      if (job !== "base" && !taken.some(([x, y]) => Math.abs(x - px) < 86 && Math.abs(y - py) < 28)) {
         taken.push([px, py]);
         a.tag.hidden = false;
         a.tag.style.transform =
@@ -1079,6 +1343,8 @@ const rooms = (() => {
         b.y = a.j;
       }
       wardrobe.roll(actor, p.state[12], p.state[14], b);
+      actionPose(actor, p.state[21], job);
+      tossPose(actor, p);
     }
   }
   function map(ctx) {
@@ -1105,5 +1371,20 @@ const rooms = (() => {
     });
     if (validCode(pageCode()) || teacher) show();
   }
-  return { init, show, active, racing, draw, map, finish, withdraw, lobby };
+  return {
+    init,
+    show,
+    active,
+    racing,
+    draw,
+    map,
+    finish,
+    withdraw,
+    lobby,
+    role,
+    lift,
+    follow,
+    actionHUD,
+    tossPose,
+  };
 })();
