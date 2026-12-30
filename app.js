@@ -171,7 +171,7 @@ function indexCampus() {
     });
   }
   for (const b of boxes) {
-    const pad = b.w < 0.55 && b.d < 0.55 ? 0.55 : 0.59;
+    const pad = b.w < 0.55 && b.d < 0.55 ? 0.765 : 0.79;
     const x1 = b.x - b.w / 2 - pad,
       z1 = b.z - b.d / 2 - pad,
       x2 = b.x + b.w / 2 + pad,
@@ -216,7 +216,7 @@ function updateCamera(dt) {
   camera.position.y += head;
   player.g.visible = false;
   if (orbit) {
-    const targetY = 1.49;
+    const targetY = 1.26;
     pivot.set(point.x, point.y - eyeHeight + targetY - 0.62 * jumpState.y, point.z);
     // Place the orbit on a sphere around the upper torso. For steep upward views,
     // move the eye in towards the player before the camera can hit the ground.
@@ -314,7 +314,7 @@ function moveStudents(dt, strideX, strideZ) {
     const phase = (clock * velocity + (pair ? 15 : t * period)) % period;
     const pos = Math.abs(phase - period / 2) - period / 4;
     const forward = phase > period * 0.5;
-    if (pair) g.position.set(n === 26 ? -0.1 : 1.08, 0.055, 133.5 + pos + (n === 27 ? 0.35 : 0));
+    if (pair) g.position.set(n === 26 ? -0.41 : 1.35, 0.055, 133.5 + pos + (n === 27 ? 0.35 : 0));
     else if (n < 16) {
       const x = a.a + (a.a < 0 ? -1 : 1) * (n < 8 ? 1.2 : 4.0);
       g.position.set(x, 0.055, pos + (n < 8 ? 65 : -13));
@@ -323,8 +323,10 @@ function moveStudents(dt, strideX, strideZ) {
     g.rotation.y += shortest(angle - g.rotation.y) * (1 - Math.exp(-12 * dt));
     a.step += dt * velocity * (n >= 16 && !pair ? 6.4 : 4.9);
     pose(a, a.step, 1, 0);
+    a.pelvis.position.y += 0.13;
+    a.upper.rotation.z -= 0.057 * Math.sin(a.step);
     g.visible =
-      Math.hypot(camera.position.x - g.position.x, camera.position.z - g.position.z) > 0.43 ||
+      Math.hypot(camera.position.x - g.position.x, camera.position.z - g.position.z) > 0.86 ||
       camera.position.y > 2.5;
     if (race.active && Math.abs(g.position.x) < 6 && g.position.z > 12) g.visible = false;
     // Pedestrians step aside instead of walking through a stationary visitor.
@@ -334,10 +336,10 @@ function moveStudents(dt, strideX, strideZ) {
       const across = n < 16 || pair;
       const lateral = across ? dx : dz,
         along = across ? dz : dx;
-      if (Math.abs(lateral) < 1.06 && Math.abs(along) < 2.7) {
+      if (Math.abs(lateral) < 1.63 && Math.abs(along) < 2.7) {
         const shift =
           (lateral < 0 ? -1 : 1) *
-          (1.06 - Math.abs(lateral)) *
+          (1.63 - Math.abs(lateral)) *
           smooth(clamp((2.7 - Math.abs(along)) / 1.66, 0, 1));
         if (across) g.position.x += shift;
         else g.position.z += shift;

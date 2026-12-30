@@ -40,7 +40,7 @@ const rooms = (() => {
   };
   const roster = () => session?.people || [];
   const local = () => roster().find((p) => p.id === session.id);
-  const invite = () => (lan || publicPage + "?v=14") + "#room=" + session.code;
+  const invite = () => (lan || publicPage + "?v=15") + "#room=" + session.code;
 
   function show(message = "", code = pageCode()) {
     if (!ready || race.active) return;
@@ -142,8 +142,8 @@ const rooms = (() => {
     if (session !== s) return;
     if (!window.Peer || !window.RTCPeerConnection)
       return disconnect("当前浏览器不支持联机，请用系统浏览器、Chrome 或 Safari 打开。");
-    const hostId = "hdu14-" + s.code;
-    const peer = (s.peer = new Peer(s.owner ? hostId : "hdu14-g-" + token(18), { secure: true, debug: 0 }));
+    const hostId = "hdu15-" + s.code;
+    const peer = (s.peer = new Peer(s.owner ? hostId : "hdu15-g-" + token(18), { secure: true, debug: 0 }));
     const alive = () => session === s && s.peer === peer;
     let failed = false;
     const retry = () => {
@@ -822,6 +822,7 @@ const rooms = (() => {
     let visible = 0,
       built = false;
     const nearLimit = innerWidth < 740 ? 4 : 7;
+    const spacing = 1.69;
     const taken = [],
       occupied = [{ x: point.x, z: point.z }];
     for (const p of board) {
@@ -855,21 +856,23 @@ const rooms = (() => {
       let pxWorld = a.x,
         pzWorld = a.z;
       const fits = (x, z) =>
-        occupied.every((p) => Math.hypot(x - p.x, z - p.z) >= 1.04) &&
-        (racing() ? Math.abs(x) <= 4.46 : !blocked(x, z));
+        occupied.every((p) => Math.hypot(x - p.x, z - p.z) >= spacing) &&
+        (racing() ? Math.abs(x) <= 4.24 : !blocked(x, z));
       if (!fits(pxWorld, pzWorld)) {
         const lane = Math.round(a.x / laneWidth) * laneWidth;
         const options = racing()
           ? [
-              [lane + 1.065, z],
-              [lane - 1.065, z],
+              [lane + spacing, z],
+              [lane - spacing, z],
               [lane, z],
+              [lane - laneWidth, z],
+              [lane + laneWidth, z],
             ]
           : [
-              [a.x + 1.1, a.z],
-              [a.x - 1.1, a.z],
-              [a.x, a.z + 1.1],
-              [a.x, a.z - 1.1],
+              [a.x + spacing, a.z],
+              [a.x - spacing, a.z],
+              [a.x, a.z + spacing],
+              [a.x, a.z - spacing],
             ];
         const spot = options.find(([x, z]) => fits(x, z));
         if (!spot) continue;
@@ -908,7 +911,7 @@ const rooms = (() => {
           for (const part of row.parts) {
             const d = Math.abs(pxWorld - part.userData.lane);
             if (
-              d < 2.15 &&
+              d < 2.48 &&
               (barrierTouches(part.userData.kind, a.j, p.state[9]) ||
                 (part.userData.kind === "v" && (d > 0.96 || p.state[9] > 0.72 || p.state[9] < 0.11)))
             )
